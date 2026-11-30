@@ -130,10 +130,20 @@ const PurchasePage: React.FC = () => {
   const qtyRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  const loadNextInvoice = async () => {
+    try {
+      const no = invData<string>(await inventoryApi.nextInvoice());
+      if (no) setInvoiceNo(String(no));
+    } catch {
+      /* lookups already tried */
+    }
+  };
+
   useEffect(() => {
     inventoryApi.lookups().then((res) => {
       const data = invData<any>(res);
       setSuppliers(data.suppliers || []);
+      if (data.nextInvoiceNo) setInvoiceNo(String(data.nextInvoiceNo));
     }).catch((err) => toast.error(invError(err, 'Could not load lookups')));
   }, []);
 
@@ -384,6 +394,7 @@ const PurchasePage: React.FC = () => {
       setConfirmOpen(false);
       setLines([]);
       setInvoiceNo('');
+      loadNextInvoice();
       setCashPaid('0.000');
       setBankPaid('0.000');
       setExtra('0.000');
@@ -597,7 +608,23 @@ const PurchasePage: React.FC = () => {
                 </div>
                 <div className="pos-fg">
                   <span className="pos-lbl pos-lbl-em">Invoice No.</span>
-                  <input className={`pos-inp pos-sel-em ${!invoiceNo.trim() ? 'pos-inp-warn' : ''}`} value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
+                  <div className="pos-invoice-row">
+                    <input
+                      className={`pos-inp pos-sel-em ${!invoiceNo.trim() ? 'pos-inp-warn' : ''}`}
+                      value={invoiceNo}
+                      onChange={(e) => setInvoiceNo(e.target.value)}
+                      placeholder="Auto"
+                    />
+                    <button
+                      className="pos-btn pos-btn-outline pos-invoice-next"
+                      type="button"
+                      title="Generate next number"
+                      disabled={busy}
+                      onClick={loadNextInvoice}
+                    >
+                      <i className="fas fa-sync-alt" />
+                    </button>
+                  </div>
                 </div>
                 <div className="pos-fg">
                   <span className="pos-lbl pos-lbl-em">Invoice Date</span>
@@ -638,22 +665,33 @@ const PurchasePage: React.FC = () => {
               <div className="pos-save-row pos-save-pay-row">
                 <div className="pos-fg">
                   <span className="pos-lbl pos-lbl-em">Mode</span>
-                  <select className="pos-sel pos-sel-em" value={mode} onChange={(e) => { autoPay.current = true; setMode(e.target.value); }}>
+                  <select
+                    className="pos-sel pos-sel-em"
+                    value={mode}
+                    onChange={(e) => {
+                      autoPay.current = true;
+                      const v = e.target.value;
+                      setMode(v);
+                      if (v !== '1' && bankType === '0') setBankType('1');
+                    }}
+                  >
                     <option value="1">Cash</option>
                     <option value="2">Bank</option>
                     <option value="3">Mixed</option>
                   </select>
                 </div>
-                <div className="pos-fg">
-                  <span className="pos-lbl pos-lbl-em">Bank type</span>
-                  <select className="pos-sel pos-sel-em" value={bankType} disabled={mode === '1'} onChange={(e) => setBankType(e.target.value)}>
-                    <option value="1">UPI</option>
-                    <option value="2">Debit</option>
-                    <option value="3">Credit</option>
-                    <option value="4">NEFT</option>
-                    <option value="5">Wallet</option>
-                  </select>
-                </div>
+                {mode !== '1' && (
+                  <div className="pos-fg">
+                    <span className="pos-lbl pos-lbl-em">Bank type</span>
+                    <select className="pos-sel pos-sel-em" value={bankType} onChange={(e) => setBankType(e.target.value)}>
+                      <option value="1">UPI</option>
+                      <option value="2">Debit</option>
+                      <option value="3">Credit</option>
+                      <option value="4">NEFT</option>
+                      <option value="5">Wallet</option>
+                    </select>
+                  </div>
+                )}
                 <div className="pos-fg">
                   <span className="pos-lbl pos-lbl-em">Cash</span>
                   <input

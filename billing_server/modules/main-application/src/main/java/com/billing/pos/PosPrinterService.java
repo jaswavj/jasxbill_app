@@ -164,6 +164,10 @@ public class PosPrinterService {
             String label = bill.getBalance() > 0 ? "Balance:" : "Change:";
             sb.append(formatTotal(label, "Rs " + DF.format(Math.abs(bill.getBalance())), width));
         }
+        if (n(bill.getOldBalance()) > 0 || n(bill.getFinalBalance()) > 0) {
+            sb.append(formatTotal("Old Balance:", "Rs " + DF.format(n(bill.getOldBalance())), width));
+            sb.append(formatTotal("Final Balance:", "Rs " + DF.format(n(bill.getFinalBalance())), width));
+        }
         if (totals.gst > 0) {
             sb.append(divider(width));
             sb.append("GST Summary:\n");
@@ -276,6 +280,12 @@ public class PosPrinterService {
             write(out, BOLD_ON);
             String label = bill.getBalance() > 0 ? "Balance:" : "Change:";
             write(out, formatTotal(label, "Rs " + DF.format(Math.abs(bill.getBalance())), width));
+            write(out, BOLD_OFF);
+        }
+        if (n(bill.getOldBalance()) > 0 || n(bill.getFinalBalance()) > 0) {
+            write(out, formatTotal("Old Balance:", "Rs " + DF.format(n(bill.getOldBalance())), width));
+            write(out, BOLD_ON);
+            write(out, formatTotal("Final Balance:", "Rs " + DF.format(n(bill.getFinalBalance())), width));
             write(out, BOLD_OFF);
         }
         if (totals.gst > 0) {

@@ -110,6 +110,8 @@ public class BillingWriteService {
                 null, mode, nz(request.getPayableAmount()), cashPaid, bankPaid, type, uid
         );
 
+        double oldBalance = customerAccountBalance(customerId);
+        persistOldBalance(billId, oldBalance);
         if (balance > 0 && customerId != null && customerId > 0) {
             addDueToCustomerAccount(customerId, balance);
         }
@@ -426,6 +428,8 @@ public class BillingWriteService {
             );
         }
 
+        double oldBalance = customerAccountBalance(customerId);
+        persistOldBalance(billId, oldBalance);
         if (balance > 0 && customerId != null && customerId > 0) {
             addDueToCustomerAccount(customerId, balance);
         }
@@ -601,6 +605,19 @@ public class BillingWriteService {
             return new BigDecimal(value.toString());
         } catch (NumberFormatException e) {
             return BigDecimal.ZERO;
+        }
+    }
+
+    private double customerAccountBalance(Long customerId) {
+        return readService.customerDueBalance(customerId);
+    }
+
+    private void persistOldBalance(long billId, double oldBalance) {
+        try {
+            readService.ensureQuotationFlags();
+            jdbcTemplate.update("UPDATE prod_bill SET oldBalance = ? WHERE id = ?", oldBalance, billId);
+        } catch (Exception ignored) {
+            // older shop DBs get the column on next restart
         }
     }
 

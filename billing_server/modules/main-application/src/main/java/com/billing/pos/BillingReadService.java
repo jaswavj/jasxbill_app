@@ -25,6 +25,7 @@ import jakarta.annotation.PostConstruct;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -41,6 +42,7 @@ public class BillingReadService {
         addQuotationColumn("is_tax_bill", "TINYINT NOT NULL DEFAULT 1");
         addQuotationColumn("is_commission", "TINYINT NOT NULL DEFAULT 0");
         addBillColumn("exchPoint", "DOUBLE(10,3) NOT NULL DEFAULT 0.000");
+        addBillColumn("oldBalance", "DOUBLE(10,3) NOT NULL DEFAULT 0.000");
         quotationFlagsReady = true;
     }
 
@@ -176,13 +178,13 @@ public class BillingReadService {
     public List<CustomerData> searchCustomers(String query, String phone) {
         if (phone != null && !phone.isBlank()) {
             return jdbcTemplate.query(
-                    customerSql("phone_number LIKE ?"),
+                    customerSql("c.phone_number LIKE ?"),
                     this::mapCustomer,
                     "%" + phone + "%"
             );
         }
         return jdbcTemplate.query(
-                customerSql("name LIKE ?"),
+                customerSql("c.name LIKE ?"),
                 this::mapCustomer,
                 "%" + (query == null ? "" : query) + "%"
         );
@@ -462,9 +464,12 @@ public class BillingReadService {
     }
 
     public PrintBillData printBill(String billNo) {
+        ensureQuotationFlags();
         List<PrintBillData> headers = jdbcTemplate.query(
                 "SELECT b.id, b.bill_display, b.cusName, b.cusPhn, b.DATE, b.TIME, b.total, b.prodDisc, b.extraDisc, " +
                         "IFNULL(b.exchPoint, 0) AS exchPoint, b.payable, b.paid, b.balance, b.paymentMode, b.paymentType, b.is_tax_bill, " +
+                        "IFNULL(b.currentBalance, 0) AS bill_due, IFNULL(b.oldBalance, 0) AS old_balance, " +
+                        "IFNULL(b.customerId, 0) AS customer_id, " +
                         "c.name AS cust_name, c.phone_number, c.address, c.gstin " +
                         "FROM prod_bill b LEFT JOIN customers c ON c.id = b.customerId " +
                         "WHERE b.bill_display = ? AND b.is_cancelled = 0",
@@ -487,6 +492,8 @@ public class BillingReadService {
                     data.setPayable(rs.getDouble("payable"));
                     data.setPaid(rs.getDouble("paid"));
                     data.setBalance(rs.getDouble("balance"));
+                    data.setOldBalance(rs.getDouble("old_balance"));
+                    data.setFinalBalance(rs.getDouble("old_balance") + rs.getDouble("bill_due"));
                     data.setPaymentMode(rs.getInt("paymentMode"));
                     data.setPaymentType(rs.getInt("paymentType"));
                     data.setIsTaxBill(rs.getInt("is_tax_bill"));
@@ -498,6 +505,7 @@ public class BillingReadService {
             throw new RuntimeException("Bill not found");
         }
         PrintBillData bill = headers.get(0);
+        attachAccountBalances(bill);
         CompanyDetailsData company = adminService.company();
         bill.setPrintType(company.getPrintType() == null ? 1 : company.getPrintType());
         bill.setPrinterName(nz(company.getPrinterName()));
@@ -606,6 +614,110 @@ public class BillingReadService {
                 quotId
         ));
         return bill;
+    }
+
+    public double customerDueBalance(Long customerId) {
+        if (customerId == null || customerId <= 0) {
+            return 0;
+        }
+        Double fromDetails = balanceFromTable("customer_details", customerId);
+        if (fromDetails != null) {
+            return fromDetails;
+        }
+        if (hasColumn("customers", "balance")) {
+            Double fromCustomer = jdbcTemplate.query(
+                    "SELECT COALESCE(balance, 0) FROM customers WHERE id = ?",
+                    rs -> rs.next() ? rs.getDouble(1) : 0d,
+                    customerId
+            );
+            if (fromCustomer != null) {
+                return fromCustomer;
+            }
+        }
+        Double fromAccount = balanceFromTable("customer_account", customerId);
+        return fromAccount == null ? 0 : fromAccount;
+    }
+
+    private Double balanceFromTable(String table, long customerId) {
+        if (!hasTable(table)) {
+            return null;
+        }
+        try {
+            if (hasColumn(table, "customer_id")) {
+                return jdbcTemplate.query(
+                        "SELECT COALESCE(balance, 0) FROM " + table + " WHERE customer_id = ? LIMIT 1",
+                        rs -> rs.next() ? rs.getDouble(1) : 0d,
+                        customerId
+                );
+            }
+            if (hasColumn(table, "balance")) {
+                return jdbcTemplate.query(
+                        "SELECT COALESCE(balance, 0) FROM " + table + " WHERE id = ? LIMIT 1",
+                        rs -> rs.next() ? rs.getDouble(1) : 0d,
+                        customerId
+                );
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    private boolean hasTable(String table) {
+        try {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.TABLES "
+                            + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                    Integer.class,
+                    table
+            );
+            return count != null && count > 0;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private boolean hasColumn(String table, String column) {
+        try {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS "
+                            + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+                    Integer.class,
+                    table,
+                    column
+            );
+            return count != null && count > 0;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void attachAccountBalances(PrintBillData bill) {
+        if (bill.getBillId() == null) {
+            return;
+        }
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT IFNULL(customerId, 0) AS cid, IFNULL(currentBalance, 0) AS due "
+                            + "FROM prod_bill WHERE id = ?",
+                    bill.getBillId()
+            );
+            if (rows.isEmpty()) {
+                return;
+            }
+            long customerId = ((Number) rows.get(0).get("cid")).longValue();
+            double billDue = ((Number) rows.get(0).get("due")).doubleValue();
+            if (customerId <= 0) {
+                bill.setOldBalance(0d);
+                bill.setFinalBalance(billDue);
+                return;
+            }
+            double live = customerDueBalance(customerId);
+            bill.setOldBalance(Math.max(0, live - billDue));
+            bill.setFinalBalance(live);
+        } catch (Exception ignored) {
+            // older DBs still print the bill without customer due
+        }
     }
 
     private void applyCompany(PrintBillData bill) {
@@ -774,15 +886,38 @@ public class BillingReadService {
         return data;
     }
 
+    private String customerDueSelect() {
+        if (hasTable("customer_details") && hasColumn("customer_details", "balance")) {
+            if (hasColumn("customer_details", "customer_id")) {
+                return "COALESCE(cd.balance, ca.balance, 0)";
+            }
+            return "COALESCE(cd.balance, ca.balance, 0)";
+        }
+        return "COALESCE(ca.balance, 0)";
+    }
+
+    private String customerDueJoins() {
+        String join = "LEFT JOIN customer_account ca ON ca.customer_id = c.id ";
+        if (hasTable("customer_details") && hasColumn("customer_details", "balance")) {
+            if (hasColumn("customer_details", "customer_id")) {
+                return join + "LEFT JOIN customer_details cd ON cd.customer_id = c.id ";
+            }
+            return join + "LEFT JOIN customer_details cd ON cd.id = c.id ";
+        }
+        return join;
+    }
+
     private String customerSql(String where) {
-        return "SELECT id, name, " +
-                "CASE WHEN phone_number = '' OR phone_number IS NULL THEN '-' ELSE phone_number END AS phone_number, " +
-                "CASE WHEN address = '' OR address IS NULL THEN '-' ELSE address END AS address, " +
-                "CASE WHEN gstin = '' OR gstin IS NULL THEN '-' ELSE gstin END AS gstin, " +
-                "COALESCE(credit_limit, 0) AS credit_limit, COALESCE(is_gst, 0) AS is_gst, " +
-                "COALESCE(is_eligible_for_commission, 0) AS is_eligible_for_commission, " +
-                "COALESCE(exchange_point, 0) AS exchange_point " +
-                "FROM customers WHERE is_active = 1 AND " + where + " ORDER BY name LIMIT 10";
+        return "SELECT c.id, c.name, " +
+                "CASE WHEN c.phone_number = '' OR c.phone_number IS NULL THEN '-' ELSE c.phone_number END AS phone_number, " +
+                "CASE WHEN c.address = '' OR c.address IS NULL THEN '-' ELSE c.address END AS address, " +
+                "CASE WHEN c.gstin = '' OR c.gstin IS NULL THEN '-' ELSE c.gstin END AS gstin, " +
+                "COALESCE(c.credit_limit, 0) AS credit_limit, COALESCE(c.is_gst, 0) AS is_gst, " +
+                "COALESCE(c.is_eligible_for_commission, 0) AS is_eligible_for_commission, " +
+                "COALESCE(c.exchange_point, 0) AS exchange_point, " +
+                customerDueSelect() + " AS due_balance " +
+                "FROM customers c " + customerDueJoins() +
+                "WHERE c.is_active = 1 AND " + where + " ORDER BY c.name LIMIT 10";
     }
 
     private CustomerData mapCustomer(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
@@ -796,6 +931,7 @@ public class BillingReadService {
         data.setIsGst(rs.getInt("is_gst"));
         data.setIsEligibleForCommission(rs.getInt("is_eligible_for_commission"));
         data.setExchangePoint(rs.getDouble("exchange_point"));
+        data.setDueBalance(rs.getDouble("due_balance"));
         return data;
     }
 }

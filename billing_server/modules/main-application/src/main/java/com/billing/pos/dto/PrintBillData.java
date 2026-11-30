@@ -22,6 +22,8 @@ public class PrintBillData {
     private Double payable;
     private Double paid;
     private Double balance;
+    private Double oldBalance;
+    private Double finalBalance;
     private Double cashPaid;
     private Double bankPaid;
     private Integer paymentMode;

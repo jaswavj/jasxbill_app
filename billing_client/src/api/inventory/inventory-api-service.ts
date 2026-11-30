@@ -17,6 +17,7 @@ export class InventoryApiService {
   productByCode = (code: string) => this.http.get(`/v1/inventory/products/by-code?code=${encodeURIComponent(code)}`);
   productHistory = (name: string) => this.http.get(`/v1/inventory/products/history?name=${encodeURIComponent(name)}`);
 
+  nextInvoice = () => this.http.get('/v1/inventory/next-purchase-invoice');
   savePurchase = (payload: any) => this.http.post('/v1/inventory/purchases', payload);
   purchaseReport = (from: string, to: string, supplierId?: number, page = 0, size = 25) => {
     const params = new URLSearchParams({ from, to, ...Object.fromEntries(new URLSearchParams(pageQuery(page, size))) });

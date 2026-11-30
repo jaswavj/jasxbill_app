@@ -9,6 +9,7 @@ import { handleThermalDispatch } from '../../api/billing/local-print-agent';
 import { OrderListApiService } from '../../api/orders/order-list-api-service';
 import { routerPathNames } from '../../routes/routerPathNames';
 import { RootState } from '../../state/store';
+import { openBillWhatsApp } from '../components/whatsAppBill';
 import { A4Invoice } from './A4Invoice';
 import './BillingPage.css';
 
@@ -53,6 +54,7 @@ type Customer = {
   phone: string;
   isEligibleForCommission: number;
   exchangePoint: number;
+  dueBalance?: number;
 };
 
 const api = new BillingApiService();
@@ -89,6 +91,7 @@ const BillingPage: React.FC = () => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerId, setCustomerId] = useState(0);
   const [customerHits, setCustomerHits] = useState<Customer[]>([]);
+  const [customerDue, setCustomerDue] = useState(0);
   const [custField, setCustField] = useState<'name' | 'phone' | null>(null);
   const [custIndex, setCustIndex] = useState(0);
   const [exchangePoint, setExchangePoint] = useState(0);
@@ -339,6 +342,9 @@ const BillingPage: React.FC = () => {
     setCustomerPhone(c.phone === '-' ? '' : c.phone);
     setExchangePoint(c.exchangePoint || 0);
     setExchangeUsed(0);
+    const due = Number(c.dueBalance || 0);
+    setCustomerDue(due);
+    if (due > 0.001) toast.info(`Due ₹${due.toFixed(2)}`);
     if (c.isEligibleForCommission === 1) setIsCommission(true);
     clearCustSuggest();
   };
@@ -381,7 +387,8 @@ const BillingPage: React.FC = () => {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => pickCustomer(c)}
           >
-            {c.name} {c.phone && c.phone !== '-' ? `· ${c.phone}` : ''}
+            <span>{c.name} {c.phone && c.phone !== '-' ? `· ${c.phone}` : ''}</span>
+            {Number(c.dueBalance) > 0.001 && <em className="pos-due-tag">Due {rupee(Number(c.dueBalance))}</em>}
           </button>
         ))}
       </div>
@@ -732,6 +739,7 @@ const BillingPage: React.FC = () => {
     setCustomerName('');
     setCustomerPhone('');
     setCustomerId(0);
+    setCustomerDue(0);
     clearCustSuggest();
     setExchangePoint(0);
     setExchangeUsed(0);
@@ -794,7 +802,7 @@ const BillingPage: React.FC = () => {
         cashPaid: cash,
         bankPaid: bank,
         mode: Number(mode),
-        type: Number(payType),
+        type: mode === '1' ? 0 : Number(payType),
         balance: due,
         quotationId: editBillId ? 0 : quotationId,
         exchangePointUsed: editBillId ? 0 : exchangeUsed,
@@ -1019,6 +1027,24 @@ const BillingPage: React.FC = () => {
     navigate(no
       ? `${routerPathNames.admin.exchange}?billNo=${encodeURIComponent(no)}`
       : routerPathNames.admin.exchange);
+  };
+
+  const shareWhatsApp = async () => {
+    const no = (savedNo || editBillNo || '').trim();
+    if (!no) {
+      toast.warning('Save the bill first');
+      return;
+    }
+    try {
+      await openBillWhatsApp({
+        billDisplay: no,
+        customerName,
+        customerPhone,
+        payable,
+      });
+    } catch {
+      toast.error('Could not share on WhatsApp');
+    }
   };
 
   const openDupe = async () => {
@@ -1355,6 +1381,11 @@ const BillingPage: React.FC = () => {
                   {showSavedBill || editBillNo ? `Bill No - ${showSavedBill ? savedNo : editBillNo}` : ''}{showHoldBadge ? ` Hold - ${holdNo}` : ''}
                 </div>
               )}
+              {showSavedBill && (
+                <button className="pos-btn pos-btn-wa" type="button" style={{ width: '100%', marginBottom: 8 }} onClick={() => void shareWhatsApp()}>
+                  <i className="fab fa-whatsapp" /> WhatsApp
+                </button>
+              )}
               <button
                 className={`cafe-place${showSavedBill ? ' saved' : ''}`}
                 type="button"
@@ -1514,6 +1545,11 @@ const BillingPage: React.FC = () => {
                   {showSavedBill ? 'BILL SAVED' : editBillId ? 'UPDATE' : 'SAVE'}
                 </button>
                 {(showSavedBill || editBillNo) && <div className="pos-billno">Bill No - {showSavedBill ? savedNo : editBillNo}</div>}
+                {showSavedBill && (
+                  <button className="pos-btn pos-btn-wa" type="button" onClick={() => void shareWhatsApp()}>
+                    <i className="fab fa-whatsapp" /> WhatsApp
+                  </button>
+                )}
                 {showHoldBadge && <div className="pos-billno">Hold - {holdNo}</div>}
                 {orderId > 0 && <div className="pos-billno">Order loaded</div>}
               </div>
@@ -1576,6 +1612,7 @@ const BillingPage: React.FC = () => {
                       markSaleDraft();
                       setCustomerName(e.target.value);
                       setCustomerId(0);
+                      setCustomerDue(0);
                       searchCustomers(e.target.value, undefined, 'name');
                     }}
                     onKeyDown={onCustomerKey('name')}
@@ -1597,6 +1634,7 @@ const BillingPage: React.FC = () => {
                       markSaleDraft();
                       setCustomerPhone(e.target.value);
                       setCustomerId(0);
+                      setCustomerDue(0);
                       searchCustomers(undefined, e.target.value, 'phone');
                     }}
                     onKeyDown={onCustomerKey('phone')}
@@ -1614,6 +1652,12 @@ const BillingPage: React.FC = () => {
                   </label>
                 </div>
               </div>
+              {customerDue > 0.001 && (
+                <p className="pos-save-inline pos-save-inline-warn pos-old-due">
+                  Old due {rupee(customerDue)}
+                  {dueAmt > 0.001 ? ` · After this bill ${rupee(customerDue + dueAmt)}` : ''}
+                </p>
+              )}
 
               {exchangePoint > 0 && (
                 <div className="pos-save-inline pos-save-inline-info">
@@ -1680,22 +1724,34 @@ const BillingPage: React.FC = () => {
               <div className="pos-save-row pos-save-pay-row">
                 <div className="pos-fg">
                   <span className="pos-lbl pos-lbl-em">Mode</span>
-                  <select className="pos-sel pos-sel-em" value={mode} onChange={(e) => { autoPay.current = true; setMode(e.target.value); }}>
+                  <select
+                    className="pos-sel pos-sel-em"
+                    value={mode}
+                    onChange={(e) => {
+                      autoPay.current = true;
+                      const v = e.target.value;
+                      setMode(v);
+                      if (v === '1') setPayType('0');
+                      else if (payType === '0') setPayType('1');
+                    }}
+                  >
                     <option value="1">Cash</option>
                     <option value="2">Bank</option>
                     <option value="3">Mixed</option>
                   </select>
                 </div>
-                <div className="pos-fg">
-                  <span className="pos-lbl pos-lbl-em">Bank type</span>
-                  <select className="pos-sel pos-sel-em" value={payType} disabled={mode === '1'} onChange={(e) => setPayType(e.target.value)}>
-                    <option value="1">UPI</option>
-                    <option value="2">Debit</option>
-                    <option value="3">Credit</option>
-                    <option value="4">NEFT</option>
-                    <option value="5">Wallet</option>
-                  </select>
-                </div>
+                {mode !== '1' && (
+                  <div className="pos-fg">
+                    <span className="pos-lbl pos-lbl-em">Bank type</span>
+                    <select className="pos-sel pos-sel-em" value={payType} onChange={(e) => setPayType(e.target.value)}>
+                      <option value="1">UPI</option>
+                      <option value="2">Debit</option>
+                      <option value="3">Credit</option>
+                      <option value="4">NEFT</option>
+                      <option value="5">Wallet</option>
+                    </select>
+                  </div>
+                )}
                 <div className="pos-fg">
                   <span className="pos-lbl pos-lbl-em">Cash</span>
                   <input
@@ -1750,6 +1806,11 @@ const BillingPage: React.FC = () => {
                 )}
                 <button className="pos-btn pos-btn-outline" type="button" onClick={openExchange}>Exchange</button>
                 <button className="pos-btn pos-btn-outline" type="button" title="Alt+P" onClick={() => printBill(savedNo || editBillNo || dupeNo)}>Print</button>
+                {showSavedBill && (
+                  <button className="pos-btn pos-btn-wa" type="button" onClick={() => void shareWhatsApp()}>
+                    <i className="fab fa-whatsapp" /> WhatsApp
+                  </button>
+                )}
                 <button
                   className={`pos-btn pos-save-primary ${showSavedBill ? 'pos-btn-saved' : ''}`}
                   disabled={saving || paidOver || needsCustomerForDue || showSavedBill}

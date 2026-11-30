@@ -173,6 +173,12 @@ export const A4Invoice: React.FC<{ bill: any }> = ({ bill }) => {
             <div className="a4-line total"><span>Total</span><span>₹ {money(calc.finalPaid)}</span></div>
             {!isQuote && <div className="a4-line"><span>Paid</span><span>₹ {money(bill.paid)}</span></div>}
             {!isQuote && <div className="a4-line"><span>Balance</span><span>₹ {money(bill.balance)}</span></div>}
+            {!isQuote && (Number(bill.oldBalance) > 0 || Number(bill.finalBalance) > 0) && (
+              <>
+                <div className="a4-line"><span>Old Balance</span><span>₹ {money(bill.oldBalance)}</span></div>
+                <div className="a4-line total"><span>Final Balance</span><span>₹ {money(bill.finalBalance)}</span></div>
+              </>
+            )}
           </div>
         </div>
 

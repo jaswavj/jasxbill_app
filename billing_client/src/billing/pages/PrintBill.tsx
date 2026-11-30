@@ -153,6 +153,12 @@ const PrintBill: React.FC = () => {
               <span>₹ {money(Math.abs(bill.balance))}</span>
             </div>
           )}
+          {(Number(bill.oldBalance) > 0 || Number(bill.finalBalance) > 0) && (
+            <>
+              <div className="th-row"><span>Old Balance:</span><span>₹ {money(bill.oldBalance)}</span></div>
+              <div className="th-row th-grand"><span>Final Balance:</span><span>₹ {money(bill.finalBalance)}</span></div>
+            </>
+          )}
           {calc.gst > 0 && (
             <>
               <div className="th-solid" />

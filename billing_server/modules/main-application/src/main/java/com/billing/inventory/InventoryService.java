@@ -120,7 +120,18 @@ public class InventoryService {
                 "SELECT id, NAME AS name FROM configure_bank_details WHERE is_blocked = 0",
                 this::mapNamed
         ));
+        data.setNextInvoiceNo(nextInvoiceNo());
         return data;
+    }
+
+    public String nextInvoiceNo() {
+        Integer next = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(CAST(invno AS UNSIGNED)), 0) + 1 FROM prod_purchase "
+                        + "WHERE IFNULL(is_cancelled, 0) = 0 AND IFNULL(is_po, 0) = 0 "
+                        + "AND invno REGEXP '^[0-9]+$'",
+                Integer.class
+        );
+        return String.valueOf(next == null ? 1 : next);
     }
 
     public List<String> searchProductNames(String term) {
@@ -190,8 +201,15 @@ public class InventoryService {
         if (request.getSupplierId() == null || request.getSupplierId() <= 0) {
             throw new RuntimeException("Please select supplier name.");
         }
-        if (request.getInvoiceNo() == null || request.getInvoiceNo().isBlank()) {
-            throw new RuntimeException("Please enter invoice number.");
+        String requestedInvoice = request.getInvoiceNo() == null ? "" : request.getInvoiceNo().trim();
+        final String invoiceNo = requestedInvoice.isBlank() ? nextInvoiceNo() : requestedInvoice;
+        Integer dup = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM prod_purchase WHERE invno = ? AND IFNULL(is_cancelled, 0) = 0 AND IFNULL(is_po, 0) = 0",
+                Integer.class,
+                invoiceNo
+        );
+        if (dup != null && dup > 0) {
+            throw new RuntimeException("Invoice number already exists.");
         }
         if (request.getInvoiceDate() == null || request.getInvoiceDate().isBlank()) {
             throw new RuntimeException("Please select invoice date.");
@@ -239,7 +257,7 @@ public class InventoryService {
                     Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, purchaseNo);
-            ps.setString(2, request.getInvoiceNo().trim());
+            ps.setString(2, invoiceNo);
             ps.setString(3, request.getInvoiceDate());
             ps.setDouble(4, grandTotal);
             ps.setDouble(5, paid);

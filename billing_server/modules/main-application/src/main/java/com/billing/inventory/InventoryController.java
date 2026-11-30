@@ -77,6 +77,11 @@ public class InventoryController {
         return ok(inventoryService.productById(id));
     }
 
+    @GetMapping("/next-purchase-invoice")
+    public ResponseDO nextInvoice() {
+        return ok(inventoryService.nextInvoiceNo());
+    }
+
     @PostMapping("/purchases")
     public ResponseDO savePurchase(@RequestBody SavePurchaseRequest request) {
         return ok(inventoryService.savePurchase(request, currentUserId()));
