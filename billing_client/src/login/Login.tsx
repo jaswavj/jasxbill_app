@@ -13,6 +13,7 @@ import {
   faFileInvoice,
   faChartColumn,
   faIndianRupeeSign,
+  faCodeBranch,
 } from '@fortawesome/free-solid-svg-icons'
 import { LoginApiService } from '../api/login/login-api-service'
 import { StorageService } from '../api/storage/storageService'
@@ -30,7 +31,8 @@ const Login = () => {
 
   const loginApiService: LoginApiService = new LoginApiService()
   const storageService: StorageService = new StorageService()
-  const [user, setUser] = useState({ userName: '', password: '' })
+  const [user, setUser] = useState({ branchCode: '', userName: '', password: '' })
+  const [requireBranchCode, setRequireBranchCode] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -40,6 +42,14 @@ const Login = () => {
     setUser((pre) => ({ ...pre, [name]: value }))
   }
 
+  useEffect(() => {
+    loginApiService.loginOptions()
+      .then((res) => {
+        setRequireBranchCode(Boolean(res?.data?.requireBranchCode))
+      })
+      .catch(() => setRequireBranchCode(false))
+  }, [])
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     if (isSubmitting) return
@@ -47,7 +57,10 @@ const Login = () => {
     setIsSubmitting(true)
     try {
       dispatch(authLogout())
-      const response = await loginApiService.loginUser(user)
+      const payload = requireBranchCode
+        ? user
+        : { userName: user.userName, password: user.password }
+      const response = await loginApiService.loginUser(payload)
       if (response?.success) {
         dispatch(saveLoginDataAction(response?.data))
         storageService.setToken(response?.data?.accessToken)
@@ -59,7 +72,11 @@ const Login = () => {
       if (error.code === 'ERR_NETWORK') {
         setErrorMessage('Network error. Check that the billing server is running.')
       } else {
-        setErrorMessage(error?.response?.data?.data?.error || 'Login failed')
+        const msg = error?.response?.data?.data?.error || 'Login failed'
+        setErrorMessage(msg)
+        if (String(msg).toLowerCase().includes('branch')) {
+          setRequireBranchCode(true)
+        }
       }
     } finally {
       setIsSubmitting(false)
@@ -101,7 +118,11 @@ const Login = () => {
         <section className="login-form-side">
           <p className="login-form-kicker">Staff access</p>
           <h2 className="login-form-heading">Sign in</h2>
-          <p className="login-form-sub">Use your counter username and password.</p>
+          <p className="login-form-sub">
+            {requireBranchCode
+              ? 'Use branch code, username, and password.'
+              : 'Use your counter username and password.'}
+          </p>
 
           {errorMessage && (
             <div className="login-alert" role="alert">
@@ -111,6 +132,27 @@ const Login = () => {
           )}
 
           <form onSubmit={handleLogin}>
+            {requireBranchCode && (
+              <div className="login-field">
+                <label htmlFor="login-branch">Branch code</label>
+                <div className="login-input-wrap">
+                  <FontAwesomeIcon icon={faCodeBranch} className="login-input-icon" />
+                  <input
+                    id="login-branch"
+                    className="login-input"
+                    type="text"
+                    name="branchCode"
+                    value={user.branchCode}
+                    onChange={handleChange}
+                    placeholder="Enter branch code"
+                    autoFocus
+                    autoComplete="off"
+                    required
+                    disabled={isSubmitting}
+                  />
+                </div>
+              </div>
+            )}
             <div className="login-field">
               <label htmlFor="login-username">Username</label>
               <div className="login-input-wrap">
@@ -123,7 +165,7 @@ const Login = () => {
                   value={user.userName}
                   onChange={handleChange}
                   placeholder="Enter username"
-                  autoFocus
+                  autoFocus={!requireBranchCode}
                   autoComplete="username"
                   required
                   disabled={isSubmitting}

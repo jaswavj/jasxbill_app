@@ -1,6 +1,7 @@
 package com.billing.pos;
 
 import com.billing.admin.AdminService;
+import com.billing.branch.BranchScope;
 import com.billing.pos.dto.BillLineRequest;
 import com.billing.pos.dto.HoldBillRequest;
 import com.billing.pos.dto.SaveBillRequest;
@@ -306,7 +307,8 @@ public class BillingWriteService {
 
     private String nextBillNumber(int isTaxBill) {
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(id) FROM prod_bill WHERE YEAR(DATE) = YEAR(CURDATE()) AND is_tax_bill = ?",
+                "SELECT COUNT(id) FROM prod_bill WHERE YEAR(DATE) = YEAR(CURDATE()) AND is_tax_bill = ?"
+                        + BranchScope.and(),
                 Integer.class,
                 isTaxBill
         );
@@ -680,14 +682,14 @@ public class BillingWriteService {
         List<Map<String, Object>> components = jdbcTemplate.queryForList(
                 "SELECT c.quantity, p.id AS comp_prod_id, p.name FROM prod_product_components c " +
                         "JOIN prod_product p ON c.component_product_id = p.id " +
-                        "WHERE c.product_id = ? AND p.is_active = 1",
+                        "WHERE c.product_id = ? AND p.is_active = 1" + BranchScope.and("c") + BranchScope.and("p"),
                 productId
         );
         if (components.isEmpty()) {
             return;
         }
         String productName = jdbcTemplate.query(
-                "SELECT name FROM prod_product WHERE id = ?",
+                "SELECT name FROM prod_product WHERE id = ?" + BranchScope.and(),
                 rs -> rs.next() ? rs.getString(1) : "",
                 productId
         );
@@ -729,7 +731,7 @@ public class BillingWriteService {
 
     private int productGst(Long productId) {
         Integer gst = jdbcTemplate.query(
-                "SELECT gst FROM prod_product WHERE id = ?",
+                "SELECT gst FROM prod_product WHERE id = ?" + BranchScope.and(),
                 rs -> rs.next() ? rs.getInt(1) : 0,
                 productId
         );

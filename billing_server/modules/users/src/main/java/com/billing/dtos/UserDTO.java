@@ -22,5 +22,13 @@ public class UserDTO {
 
     private Integer discPer;
 
+    private Long branchId;
+
+    private Integer isAdmin;
+
+    private String branchCode;
+
+    private String shopName;
+
     private List<Long> moduleIds = new ArrayList<>();
 }

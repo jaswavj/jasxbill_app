@@ -1,5 +1,6 @@
 package com.billing.credit;
 
+import com.billing.branch.BranchScope;
 import com.billing.credit.dto.AccountEntryRequest;
 import com.billing.credit.dto.AccountEntryResult;
 import com.billing.credit.dto.AccountTotalsData;
@@ -82,7 +83,8 @@ public class CreditService {
         }
         return jdbcTemplate.query(
                 "SELECT id, name, CASE WHEN phone_number = '' OR phone_number IS NULL THEN '-' ELSE phone_number END AS phone_number " +
-                        "FROM prod_supplier WHERE is_active = 1 AND (name LIKE ? OR phone_number LIKE ?) ORDER BY name LIMIT 10",
+                        "FROM prod_supplier WHERE is_active = 1 " + BranchScope.and() +
+                        "AND (name LIKE ? OR phone_number LIKE ?) ORDER BY name LIMIT 10",
                 (rs, i) -> {
                     PartySearchData row = new PartySearchData();
                     row.setId(rs.getLong("id"));
@@ -154,7 +156,7 @@ public class CreditService {
     public CreditAccountData supplierAccount(Long supplierId) {
         List<Map<String, Object>> info = jdbcTemplate.queryForList(
                 "SELECT name, CASE WHEN phone_number = '' OR phone_number IS NULL THEN '-' ELSE phone_number END AS phone_number " +
-                        "FROM prod_supplier WHERE id = ?",
+                        "FROM prod_supplier WHERE id = ?" + BranchScope.and(),
                 supplierId
         );
         if (info.isEmpty()) {

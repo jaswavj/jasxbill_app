@@ -38,6 +38,12 @@ public class AdminController {
         return ok(true);
     }
 
+    @PostMapping("/company/branch")
+    public ResponseDO addBranch(@RequestBody CompanyDetailsData request) {
+        adminService.addBranch(request);
+        return ok(true);
+    }
+
     @GetMapping("/users")
     public ResponseDO users() {
         return ok(adminService.users());

@@ -35,6 +35,12 @@ public class User {
     @Column(name = "disc_per")
     private Integer discPer = 100;
 
+    @Column(name = "branch_id")
+    private Long branchId;
+
+    @Column(name = "is_admin")
+    private Integer isAdmin = 0;
+
     public UserDTO to() {
         UserDTO userDTO = new UserDTO();
         userDTO.setId(id);
@@ -42,6 +48,8 @@ public class User {
         userDTO.setUserName(userName);
         userDTO.setFullName(fullName);
         userDTO.setDiscPer(discPer);
+        userDTO.setBranchId(branchId);
+        userDTO.setIsAdmin(isAdmin != null && isAdmin == 1 ? 1 : 0);
         return userDTO;
     }
 }

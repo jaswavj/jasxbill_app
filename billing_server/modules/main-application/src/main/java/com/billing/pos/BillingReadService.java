@@ -1,5 +1,6 @@
 package com.billing.pos;
 
+import com.billing.branch.BranchScope;
 import com.billing.admin.AdminService;
 import com.billing.admin.dto.CompanyDetailsData;
 import com.billing.common.JdbcPageHelper;
@@ -108,7 +109,7 @@ public class BillingReadService {
     public BillingMenuData menu() {
         BillingMenuData data = new BillingMenuData();
         data.setCategories(jdbcTemplate.query(
-                "SELECT id, NAME AS name FROM prod_category WHERE is_active = 1 ORDER BY NAME",
+                "SELECT id, NAME AS name FROM prod_category WHERE is_active = 1 " + BranchScope.and() + " ORDER BY NAME",
                 (rs, i) -> {
                     NamedItemData row = new NamedItemData();
                     row.setId(rs.getLong("id"));
@@ -127,7 +128,7 @@ public class BillingReadService {
                         "JOIN prod_batch b ON b.product_id = a.id AND b.id = (SELECT MIN(id) FROM prod_batch WHERE product_id = a.id) " +
                         "LEFT JOIN prod_units u ON u.id = a.unit_id " +
                         "LEFT JOIN (SELECT product_id, SUM(stock) AS total_stock FROM prod_batch GROUP BY product_id) s ON s.product_id = a.id " +
-                        "WHERE a.is_active = 1 ORDER BY a.name",
+                        "WHERE a.is_active = 1 " + BranchScope.and("a") + " ORDER BY a.name",
                 (rs, i) -> {
                     ProductLookupData row = mapProduct(rs, i);
                     row.setCategoryId(rs.getLong("category_id"));
@@ -141,7 +142,8 @@ public class BillingReadService {
     public List<String> searchProductNames(String term) {
         String like = "%" + term + "%";
         return jdbcTemplate.query(
-                "SELECT name FROM prod_product WHERE is_active = 1 AND (name LIKE ? OR CAST(code AS CHAR) LIKE ?) " +
+                "SELECT name FROM prod_product WHERE is_active = 1 " + BranchScope.and() +
+                        "AND (name LIKE ? OR CAST(code AS CHAR) LIKE ?) " +
                         "ORDER BY CASE WHEN CAST(code AS CHAR) = ? THEN 0 WHEN CAST(code AS CHAR) LIKE ? THEN 1 ELSE 2 END, name LIMIT 20",
                 (rs, i) -> rs.getString("name"),
                 like, like, term, term + "%"
@@ -861,7 +863,7 @@ public class BillingReadService {
                 "b.id AS batch_id, a.unit_id, IFNULL(u.name,'') AS unit_name, IFNULL(b.commission,0) AS commission, " +
                 "IFNULL(u.convertion_unit,'') AS convertion_unit " +
                 "FROM prod_product a JOIN prod_batch b ON b.product_id = a.id " +
-                "LEFT JOIN prod_units u ON u.id = a.unit_id WHERE " + where;
+                "LEFT JOIN prod_units u ON u.id = a.unit_id WHERE " + where + BranchScope.and("a");
     }
 
     private ProductLookupData mapProduct(java.sql.ResultSet rs, int i) throws java.sql.SQLException {

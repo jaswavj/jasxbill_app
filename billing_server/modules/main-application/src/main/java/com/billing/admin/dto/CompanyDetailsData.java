@@ -5,6 +5,7 @@ import lombok.Data;
 @Data
 public class CompanyDetailsData {
     private Long id;
+    private String branchCode;
     private String shopName;
     private String address;
     private String gstin;

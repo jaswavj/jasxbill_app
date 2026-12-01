@@ -25,6 +25,7 @@ const Header = () => {
     const { mode, toggleTheme } = useThemeMode()
     const loginData = useSelector((state: RootState) => state.loginData)
     const userName = loginData?.fullName?.trim() || loginData?.name?.trim() || loginData?.userName?.trim() || 'Signed-in user'
+    const branchLabel = [loginData?.shopName, loginData?.branchCode].filter(Boolean).join(' · ')
     const userInitial = userName.charAt(0).toUpperCase()
     const [menuOpen, setMenuOpen] = useState(false)
     const menuRef = useRef<HTMLDivElement>(null)
@@ -75,6 +76,9 @@ const Header = () => {
                     <Link to={defaultAppPath(loginData?.moduleIds)} className="header-brand" title="Home">
                         {billingConfig.appName}
                     </Link>
+                    {branchLabel ? (
+                        <span className="header-branch" title={branchLabel}>{branchLabel}</span>
+                    ) : null}
                 </div>
 
                 <div className="header-center" aria-hidden="true" />

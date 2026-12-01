@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { adminApi, adminData, adminError } from '../../../api/admin/admin-api-service';
+import { RootState } from '../../../state/store';
 import '../master/Master.css';
 import '../users/Users.css';
 
 const empty = {
+  branchCode: 'MAIN',
   shopName: '',
   address: '',
   gstin: '',
@@ -22,8 +25,11 @@ const empty = {
 };
 
 const CompanyDetailsPage: React.FC = () => {
+  const isAdmin = Number(useSelector((s: RootState) => s.loginData.isAdmin)) === 1;
   const [form, setForm] = useState(empty);
   const [busy, setBusy] = useState(false);
+  const [branchBusy, setBranchBusy] = useState(false);
+  const [newBranch, setNewBranch] = useState({ branchCode: '', shopName: '', address: '', gstin: '' });
 
   useEffect(() => {
     adminApi.company()
@@ -32,6 +38,7 @@ const CompanyDetailsPage: React.FC = () => {
         setForm({
           ...empty,
           ...data,
+          branchCode: data.branchCode || 'MAIN',
           billingType: data.billingType === 2 ? 2 : 1,
           thermalPrintType: data.thermalPrintType === 2 ? 2 : 1,
           thermalTxtFile: data.thermalTxtFile === 1 ? 1 : 0,
@@ -46,7 +53,7 @@ const CompanyDetailsPage: React.FC = () => {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.shopName.trim() || !form.address.trim()) {
+    if (!form.branchCode.trim() || !form.shopName.trim() || !form.address.trim()) {
       toast.warning('Please fill all required fields');
       return;
     }
@@ -62,6 +69,7 @@ const CompanyDetailsPage: React.FC = () => {
     try {
       await adminApi.saveCompany({
         ...form,
+        branchCode: form.branchCode.trim(),
         shopName: form.shopName.trim(),
         address: form.address.trim(),
         gstin: form.gstin.trim().toUpperCase(),
@@ -90,6 +98,11 @@ const CompanyDetailsPage: React.FC = () => {
       <div className="mst-card usr-narrow" style={{ maxWidth: 700 }}>
         <div className="mst-card-h">Shop Settings</div>
         <form className="mst-card-b mst-form one-col" onSubmit={onSubmit}>
+          <div className="mst-fg">
+            <label>Branch Code <span className="req">*</span></label>
+            <input className="mst-inp" value={form.branchCode} onChange={(e) => setForm({ ...form, branchCode: e.target.value })} placeholder="MAIN" />
+            <div className="mst-note">Used at login when more than one branch exists. Keep it unique.</div>
+          </div>
           <div className="mst-fg">
             <label>Trade Name <span className="req">*</span></label>
             <input className="mst-inp" value={form.shopName} onChange={(e) => setForm({ ...form, shopName: e.target.value })} />
@@ -186,6 +199,59 @@ const CompanyDetailsPage: React.FC = () => {
           </div>
         </form>
       </div>
+
+      {isAdmin && (
+      <div className="mst-card usr-narrow" style={{ maxWidth: 700, marginTop: 16 }}>
+        <div className="mst-card-h">Add Branch</div>
+        <form
+          className="mst-card-b mst-form one-col"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!newBranch.branchCode.trim() || !newBranch.shopName.trim() || !newBranch.address.trim()) {
+              toast.warning('Please fill branch code, trade name, and address');
+              return;
+            }
+            setBranchBusy(true);
+            try {
+              await adminApi.addBranch({
+                ...form,
+                branchCode: newBranch.branchCode.trim(),
+                shopName: newBranch.shopName.trim(),
+                address: newBranch.address.trim(),
+                gstin: newBranch.gstin.trim().toUpperCase(),
+              });
+              setNewBranch({ branchCode: '', shopName: '', address: '', gstin: '' });
+              toast.success('Branch added. Login with the new branch code to use it.');
+            } catch (err) {
+              toast.error(adminError(err, 'Failed to add branch'));
+            } finally {
+              setBranchBusy(false);
+            }
+          }}
+        >
+          <div className="mst-note">Creates a separate shop with its own billing, stock, and users. Your current login is copied so you can sign in there.</div>
+          <div className="mst-fg">
+            <label>Branch Code <span className="req">*</span></label>
+            <input className="mst-inp" value={newBranch.branchCode} onChange={(e) => setNewBranch({ ...newBranch, branchCode: e.target.value })} placeholder="BR2" />
+          </div>
+          <div className="mst-fg">
+            <label>Trade Name <span className="req">*</span></label>
+            <input className="mst-inp" value={newBranch.shopName} onChange={(e) => setNewBranch({ ...newBranch, shopName: e.target.value })} />
+          </div>
+          <div className="mst-fg">
+            <label>Address & Phone Number <span className="req">*</span></label>
+            <textarea className="mst-area" value={newBranch.address} onChange={(e) => setNewBranch({ ...newBranch, address: e.target.value })} />
+          </div>
+          <div className="mst-fg">
+            <label>GSTIN No</label>
+            <input className="mst-inp" maxLength={15} value={newBranch.gstin} onChange={(e) => setNewBranch({ ...newBranch, gstin: e.target.value.toUpperCase() })} />
+          </div>
+          <div className="mst-actions">
+            <button className="mst-btn mst-btn-primary" type="submit" disabled={branchBusy}>{branchBusy ? 'Adding…' : 'Add Branch'}</button>
+          </div>
+        </form>
+      </div>
+      )}
     </div>
   );
 };

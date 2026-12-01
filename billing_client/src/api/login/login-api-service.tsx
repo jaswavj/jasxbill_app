@@ -8,6 +8,10 @@ export class LoginApiService {
         this.httpWrapper = new HttpClientWrapper();
     }
 
+    public loginOptions = async () => {
+        return await this.httpWrapper.get('/v1/login-options');
+    }
+
     public loginUser = async (payload: any) => {
         return await this.httpWrapper.post('/v1/login', payload);
     }

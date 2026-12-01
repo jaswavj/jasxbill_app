@@ -1,5 +1,6 @@
 package com.billing.controllers;
 
+import com.billing.branch.BranchLoginService;
 import com.billing.core.response.ResponseDO;
 import com.billing.data.AppUser;
 import com.billing.domain.User;
@@ -25,10 +26,24 @@ public class UserController {
     private final AuthService authService;
     private final PlatformSecurityContext platformSecurityContext;
     private final LicenseValidator licenseValidator;
+    private final BranchLoginService branchLoginService;
+
+    @GetMapping("/login-options")
+    public ResponseDO loginOptions() {
+        ResponseDO responseDO = new ResponseDO();
+        responseDO.setSuccess(true);
+        responseDO.setData(branchLoginService.loginOptions());
+        return responseDO;
+    }
 
     @PostMapping("/login")
     public ResponseDO doLogin(@RequestBody AuthModel authModel) {
-        return this.authService.doLogin(authModel);
+        authModel.setBranchId(branchLoginService.resolveForLogin(authModel.getBranchCode()));
+        ResponseDO response = this.authService.doLogin(authModel);
+        if (response.getData() instanceof UserDTO userDTO) {
+            branchLoginService.attach(userDTO, userDTO.getBranchId());
+        }
+        return response;
     }
 
     @GetMapping("/getLoginUser")
@@ -40,6 +55,7 @@ public class UserController {
         User user = appUser.getUser();
         UserDTO userDTO = user.to();
         userDTO.setModuleIds(authService.moduleIds(user.getId()));
+        branchLoginService.attach(userDTO, appUser.getBranchId() != null ? appUser.getBranchId() : user.getBranchId());
         if (token != null && token.startsWith("Bearer ")) {
             userDTO.setAccessToken(token.substring("Bearer ".length()));
         }

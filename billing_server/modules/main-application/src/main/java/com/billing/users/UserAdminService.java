@@ -1,7 +1,10 @@
 package com.billing.users;
 
+import com.billing.data.AppUser;
+import com.billing.filters.AppContext;
 import com.billing.users.dto.AttenderData;
 import com.billing.users.dto.AttenderSaveRequest;
+import com.billing.users.dto.BranchOptionData;
 import com.billing.users.dto.ChangePasswordRequest;
 import com.billing.users.dto.CreateUserRequest;
 import com.billing.users.dto.DiscountUpdateRequest;
@@ -57,11 +60,36 @@ public class UserAdminService {
         );
     }
 
-    public List<UserOptionData> users() {
+    public List<BranchOptionData> companies() {
+        if (isAdmin()) {
+            return jdbcTemplate.query(
+                    "SELECT id, IFNULL(shop_name,'') AS shop_name, IFNULL(branch_code,'') AS branch_code " +
+                            "FROM company_details ORDER BY shop_name, branch_code, id",
+                    (rs, i) -> mapCompany(rs.getLong("id"), rs.getString("shop_name"), rs.getString("branch_code"))
+            );
+        }
+        Long branchId = currentBranchId();
+        if (branchId == null) {
+            return List.of();
+        }
+        return jdbcTemplate.query(
+                "SELECT id, IFNULL(shop_name,'') AS shop_name, IFNULL(branch_code,'') AS branch_code " +
+                        "FROM company_details WHERE id = ?",
+                (rs, i) -> mapCompany(rs.getLong("id"), rs.getString("shop_name"), rs.getString("branch_code")),
+                branchId
+        );
+    }
+
+    public List<UserOptionData> users(Long branchId) {
+        Long target = resolveTargetBranch(branchId, false);
+        if (target == null) {
+            return List.of();
+        }
         return jdbcTemplate.query(
                 "SELECT id, user_name, IFNULL(fullName,'') AS fullName " +
-                        "FROM users WHERE is_active = 1 ORDER BY fullName, user_name",
-                (rs, i) -> mapUserOption(rs.getLong("id"), rs.getString("user_name"), rs.getString("fullName"))
+                        "FROM users WHERE is_active = 1 AND branch_id = ? ORDER BY fullName, user_name",
+                (rs, i) -> mapUserOption(rs.getLong("id"), rs.getString("user_name"), rs.getString("fullName")),
+                target
         );
     }
 
@@ -70,10 +98,15 @@ public class UserAdminService {
         String fullName = required(request.getFullName(), "Full name is required");
         String userName = required(request.getUserName(), "Username is required");
         String password = required(request.getPassword(), "Password is required");
+        Long branchId = resolveTargetBranch(request.getBranchId(), true);
+        if (branchId == null) {
+            throw new RuntimeException("Select a company");
+        }
         Integer existing = jdbcTemplate.query(
-                "SELECT id FROM users WHERE user_name = ?",
+                "SELECT id FROM users WHERE user_name = ? AND branch_id = ?",
                 rs -> rs.next() ? rs.getInt(1) : 0,
-                userName
+                userName,
+                branchId
         );
         if (existing != null && existing > 0) {
             throw new RuntimeException("Username already exists!");
@@ -81,12 +114,13 @@ public class UserAdminService {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
             PreparedStatement ps = con.prepareStatement(
-                    "INSERT INTO users(user_name, password, is_active, fullName) VALUES (?, ?, 1, ?)",
+                    "INSERT INTO users(user_name, password, is_active, fullName, branch_id, is_admin) VALUES (?, ?, 1, ?, ?, 0)",
                     Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, userName);
             ps.setString(2, passwordEncoder.encode(password));
             ps.setString(3, fullName);
+            ps.setLong(4, branchId);
             return ps;
         }, keys);
         Number key = keys.getKey();
@@ -306,10 +340,17 @@ public class UserAdminService {
     }
 
     private void requireUser(Long userId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM users WHERE id = ?",
+        Integer count = isAdmin()
+                ? jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE id = ? AND (branch_id IS NULL OR branch_id IS NOT NULL)",
                 Integer.class,
                 userId
+        )
+                : jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE id = ? AND branch_id = ?",
+                Integer.class,
+                userId,
+                currentBranchId()
         );
         if (count == null || count == 0) {
             throw new RuntimeException("User not found");
@@ -317,15 +358,69 @@ public class UserAdminService {
     }
 
     private String userDisplayName(Long userId) {
-        List<UserOptionData> rows = jdbcTemplate.query(
-                "SELECT id, user_name, IFNULL(fullName,'') AS fullName FROM users WHERE id = ?",
+        List<UserOptionData> rows = isAdmin()
+                ? jdbcTemplate.query(
+                "SELECT id, user_name, IFNULL(fullName,'') AS fullName FROM users WHERE id = ? AND (branch_id IS NULL OR branch_id IS NOT NULL)",
                 (rs, i) -> mapUserOption(rs.getLong("id"), rs.getString("user_name"), rs.getString("fullName")),
                 userId
+        )
+                : jdbcTemplate.query(
+                "SELECT id, user_name, IFNULL(fullName,'') AS fullName FROM users WHERE id = ? AND branch_id = ?",
+                (rs, i) -> mapUserOption(rs.getLong("id"), rs.getString("user_name"), rs.getString("fullName")),
+                userId,
+                currentBranchId()
         );
         if (rows.isEmpty()) {
             throw new RuntimeException("User not found");
         }
         return rows.get(0).getName();
+    }
+
+    private boolean isAdmin() {
+        AppUser user = AppContext.get();
+        return user != null && user.getUser() != null
+                && user.getUser().getIsAdmin() != null
+                && user.getUser().getIsAdmin() == 1;
+    }
+
+    private Long currentBranchId() {
+        AppUser user = AppContext.get();
+        return user == null ? null : user.getBranchId();
+    }
+
+    private Long resolveTargetBranch(Long requested, boolean required) {
+        if (!isAdmin()) {
+            Long current = currentBranchId();
+            if (required && current == null) {
+                throw new RuntimeException("Branch is required");
+            }
+            return current;
+        }
+        if (requested != null && requested > 0) {
+            Integer n = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM company_details WHERE id = ?",
+                    Integer.class,
+                    requested
+            );
+            if (n == null || n == 0) {
+                throw new RuntimeException("Select a valid company");
+            }
+            return requested;
+        }
+        if (required) {
+            throw new RuntimeException("Select a company");
+        }
+        return null;
+    }
+
+    private BranchOptionData mapCompany(Long id, String shopName, String branchCode) {
+        BranchOptionData row = new BranchOptionData();
+        row.setId(id);
+        row.setBranchCode(branchCode == null ? "" : branchCode);
+        String shop = shopName == null ? "" : shopName.trim();
+        String code = row.getBranchCode().trim();
+        row.setName(shop.isEmpty() ? (code.isEmpty() ? "Company " + id : code) : (code.isEmpty() ? shop : shop + " (" + code + ")"));
+        return row;
     }
 
     private UserOptionData mapUserOption(Long id, String userName, String fullName) {

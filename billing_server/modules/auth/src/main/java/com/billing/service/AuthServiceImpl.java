@@ -60,10 +60,12 @@ public class AuthServiceImpl implements AuthService {
         if (licenseValidator != null) {
             licenseValidator.validateForLogin();
         }
-        User user = this.usersRepository.login(authModel.getUserName(), authModel.getPassword());
+        Long branchId = authModel.getBranchId();
+        User user = this.usersRepository.login(authModel.getUserName(), authModel.getPassword(), branchId);
         UserDTO userDTO = user.to();
         userDTO.setModuleIds(moduleIds(user.getId()));
-        userDTO.setAccessToken(accessTokenUtils.generateAccessToken(user.getId()));
+        userDTO.setBranchId(branchId != null ? branchId : user.getBranchId());
+        userDTO.setAccessToken(accessTokenUtils.generateAccessToken(user.getId(), userDTO.getBranchId()));
         ResponseDO responseDO = new ResponseDO();
         responseDO.setSuccess(true);
         responseDO.setData(userDTO);

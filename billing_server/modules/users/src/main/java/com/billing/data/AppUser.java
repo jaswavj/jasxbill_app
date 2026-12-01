@@ -10,5 +10,7 @@ public class AppUser {
 
     private Long id;
 
+    private Long branchId;
+
     private User user;
 }

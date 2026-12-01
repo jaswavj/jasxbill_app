@@ -10,6 +10,10 @@ interface Login {
     accessToken: string
     discPer: number
     moduleIds: number[]
+    branchId: number
+    isAdmin: number
+    branchCode: string
+    shopName: string
 }
 
 const initialState: Login = {
@@ -21,6 +25,10 @@ const initialState: Login = {
     accessToken: '',
     discPer: 100,
     moduleIds: [],
+    branchId: 0,
+    isAdmin: 0,
+    branchCode: '',
+    shopName: '',
 }
 
 export const loginSlice = createSlice({
@@ -40,3 +48,4 @@ export const loginSlice = createSlice({
 export const { saveLoginDataAction, authLogout } = loginSlice.actions
 
 export default loginSlice.reducer
+

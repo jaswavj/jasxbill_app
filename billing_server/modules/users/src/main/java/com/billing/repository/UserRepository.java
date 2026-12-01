@@ -14,6 +14,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByUserNameAndIsActive(String userName, Integer isActive);
 
+    Optional<User> findByUserNameAndBranchIdAndIsActive(String userName, Long branchId, Integer isActive);
+
     @Query(value = """
             SELECT DISTINCT module_id FROM (
               SELECT p.module_id AS module_id

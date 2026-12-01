@@ -19,6 +19,7 @@ import java.util.Date;
 public class AccessTokenUtils {
 
     public static final String USER_ID = "user_id";
+    public static final String BRANCH_ID = "branch_id";
 
     private final AccessTokenProperties properties;
     private static final long TOKEN_VALIDITY_MS = 8 * 60 * 60 * 1000;
@@ -29,13 +30,21 @@ public class AccessTokenUtils {
     }
 
     public String generateAccessToken(Long userId) {
+        return generateAccessToken(userId, null);
+    }
+
+    public String generateAccessToken(Long userId, Long branchId) {
         try {
             Date now = new Date();
             Date expiryDate = new Date(now.getTime() + TOKEN_VALIDITY_MS);
-            return Jwts.builder()
+            var builder = Jwts.builder()
                     .claim(USER_ID, userId)
                     .setIssuedAt(now)
-                    .setExpiration(expiryDate)
+                    .setExpiration(expiryDate);
+            if (branchId != null) {
+                builder.claim(BRANCH_ID, branchId);
+            }
+            return builder
                     .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                     .compact();
         } catch (Exception e) {

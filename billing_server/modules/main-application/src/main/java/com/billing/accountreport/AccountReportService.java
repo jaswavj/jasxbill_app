@@ -1,5 +1,8 @@
 package com.billing.accountreport;
 
+import com.billing.branch.BranchScope;
+import com.billing.data.AppUser;
+import com.billing.filters.AppContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -259,7 +262,7 @@ public class AccountReportService {
                         + "LEFT JOIN prod_product d ON d.category_id = e.id "
                         + "LEFT JOIN prod_bill_details c ON c.prod_id = d.id "
                         + "LEFT JOIN prod_bill a ON a.id = c.bill_id AND a.is_cancelled = 0 AND a.date BETWEEN ? AND ? "
-                        + "WHERE e.is_active = 1 "
+                        + "WHERE e.is_active = 1 " + BranchScope.and("e")
                         + "GROUP BY e.id, e.name ORDER BY e.name",
                 (rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
@@ -679,9 +682,16 @@ public class AccountReportService {
     public Map<String, Object> gstr1(String from, String to) {
         String fromDate = required(from, "From date is required");
         String toDate = required(to, "To date is required");
-        String companyGstin = jdbcTemplate.query(
-                "SELECT gstin FROM company_details LIMIT 1",
+        Long branchId = currentBranchId();
+        String companyGstin = branchId == null
+                ? jdbcTemplate.query(
+                "SELECT gstin FROM company_details ORDER BY id LIMIT 1",
                 rs -> rs.next() ? nz(rs.getString(1)).trim().toUpperCase() : ""
+        )
+                : jdbcTemplate.query(
+                "SELECT gstin FROM company_details WHERE id = ?",
+                rs -> rs.next() ? nz(rs.getString(1)).trim().toUpperCase() : "",
+                branchId
         );
         String supplierState = stateCode(companyGstin, "");
 
@@ -1043,6 +1053,11 @@ public class AccountReportService {
     private double sum(String sql, Object... args) {
         Double value = jdbcTemplate.query(sql, rs -> rs.next() ? rs.getDouble(1) : 0d, args);
         return value == null ? 0 : value;
+    }
+
+    private Long currentBranchId() {
+        AppUser user = AppContext.get();
+        return user == null ? null : user.getBranchId();
     }
 
     private String required(String value, String message) {

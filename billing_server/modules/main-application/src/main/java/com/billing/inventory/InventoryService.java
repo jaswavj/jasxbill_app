@@ -16,6 +16,7 @@ import com.billing.inventory.dto.SavePurchaseReturnRequest;
 import com.billing.inventory.dto.SupplierData;
 import com.billing.inventory.dto.SupplierPaymentRow;
 import com.billing.inventory.dto.SupplierSaveRequest;
+import com.billing.branch.BranchScope;
 import com.billing.common.JdbcPageHelper;
 import com.billing.core.pagination.PageResult;
 import com.billing.master.dto.NamedItemData;
@@ -43,13 +44,13 @@ public class InventoryService {
 
     public List<SupplierData> suppliersAll() {
         return jdbcTemplate.query(
-                supplierSelectSql() + " WHERE is_active = 1 ORDER BY NAME",
+                supplierSelectSql() + " WHERE is_active = 1 " + BranchScope.and() + " ORDER BY NAME",
                 this::mapSupplier
         );
     }
 
     public PageResult<SupplierData> suppliers(int page, int size, String q) {
-        StringBuilder sql = new StringBuilder(supplierSelectSql() + " WHERE is_active = 1 ");
+        StringBuilder sql = new StringBuilder(supplierSelectSql() + " WHERE is_active = 1 " + BranchScope.and());
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             sql.append("AND (NAME LIKE ? OR phone_number LIKE ? OR gstin LIKE ?) ");
@@ -81,6 +82,7 @@ public class InventoryService {
         String gstin = nz(request.getGstin());
         int isGst = request.getIsGst() == null ? 0 : request.getIsGst();
         if (request.getId() != null && request.getId() > 0) {
+            BranchScope.requireOwned(jdbcTemplate, "prod_supplier", request.getId(), "Supplier not found");
             jdbcTemplate.update(
                     "UPDATE prod_supplier SET name=?, phone_number=?, description=?, gstin=?, is_gst=? WHERE id=?",
                     name, phone, desc, gstin, isGst, request.getId()
@@ -106,6 +108,7 @@ public class InventoryService {
 
     @Transactional
     public void blockSupplier(Long id) {
+        BranchScope.requireOwned(jdbcTemplate, "prod_supplier", id, "Supplier not found");
         jdbcTemplate.update("UPDATE prod_supplier SET is_active = 0 WHERE id = ?", id);
     }
 
@@ -113,11 +116,11 @@ public class InventoryService {
         PurchaseLookupsData data = new PurchaseLookupsData();
         data.setSuppliers(suppliersAll());
         data.setPaymentTypes(jdbcTemplate.query(
-                "SELECT id, NAME AS name FROM configure_payment_type WHERE is_blocked = 0",
+                "SELECT id, NAME AS name FROM configure_payment_type WHERE is_blocked = 0 " + BranchScope.and(),
                 this::mapNamed
         ));
         data.setBanks(jdbcTemplate.query(
-                "SELECT id, NAME AS name FROM configure_bank_details WHERE is_blocked = 0",
+                "SELECT id, NAME AS name FROM configure_bank_details WHERE is_blocked = 0 " + BranchScope.and(),
                 this::mapNamed
         ));
         data.setNextInvoiceNo(nextInvoiceNo());
@@ -125,19 +128,31 @@ public class InventoryService {
     }
 
     public String nextInvoiceNo() {
+        long branchId = BranchScope.requireId();
         Integer next = jdbcTemplate.queryForObject(
-                "SELECT COALESCE(MAX(CAST(invno AS UNSIGNED)), 0) + 1 FROM prod_purchase "
-                        + "WHERE IFNULL(is_cancelled, 0) = 0 AND IFNULL(is_po, 0) = 0 "
-                        + "AND invno REGEXP '^[0-9]+$'",
-                Integer.class
+                "SELECT COALESCE(MAX(CAST(p.invno AS UNSIGNED)), 0) + 1 FROM prod_purchase p "
+                        + "WHERE IFNULL(p.is_cancelled, 0) = 0 AND IFNULL(p.is_po, 0) = 0 "
+                        + "AND p.invno REGEXP '^[0-9]+$' AND p.branch_id = ?",
+                Integer.class,
+                branchId
         );
         return String.valueOf(next == null ? 1 : next);
+    }
+
+    public String nextPurchaseNo() {
+        Integer next = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(CAST(SUBSTRING(prno, 5) AS UNSIGNED)), 0) + 1 FROM prod_purchase "
+                        + "WHERE IFNULL(prno,'') REGEXP '^GRN-[0-9]+$'" + BranchScope.and(),
+                Integer.class
+        );
+        return "GRN-" + (next == null ? 1 : next);
     }
 
     public List<String> searchProductNames(String term) {
         String like = "%" + term + "%";
         return jdbcTemplate.query(
-                "SELECT name FROM prod_product WHERE is_active = 1 AND (name LIKE ? OR CAST(code AS CHAR) LIKE ?) " +
+                "SELECT name FROM prod_product WHERE is_active = 1 " + BranchScope.and() +
+                        "AND (name LIKE ? OR CAST(code AS CHAR) LIKE ?) " +
                         "ORDER BY CASE WHEN CAST(code AS CHAR) = ? THEN 0 WHEN CAST(code AS CHAR) LIKE ? THEN 1 ELSE 2 END, name LIMIT 20",
                 (rs, i) -> rs.getString(1),
                 like, like, term, term + "%"
@@ -201,12 +216,15 @@ public class InventoryService {
         if (request.getSupplierId() == null || request.getSupplierId() <= 0) {
             throw new RuntimeException("Please select supplier name.");
         }
+        BranchScope.requireOwned(jdbcTemplate, "prod_supplier", request.getSupplierId(), "Please select supplier name.");
         String requestedInvoice = request.getInvoiceNo() == null ? "" : request.getInvoiceNo().trim();
         final String invoiceNo = requestedInvoice.isBlank() ? nextInvoiceNo() : requestedInvoice;
         Integer dup = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM prod_purchase WHERE invno = ? AND IFNULL(is_cancelled, 0) = 0 AND IFNULL(is_po, 0) = 0",
+                "SELECT COUNT(*) FROM prod_purchase p WHERE p.invno = ? AND IFNULL(p.is_cancelled, 0) = 0 "
+                        + "AND IFNULL(p.is_po, 0) = 0 AND p.branch_id = ?",
                 Integer.class,
-                invoiceNo
+                invoiceNo,
+                BranchScope.requireId()
         );
         if (dup != null && dup > 0) {
             throw new RuntimeException("Invoice number already exists.");
@@ -246,8 +264,7 @@ public class InventoryService {
         }
         int bankId = payMode == 1 ? 0 : (request.getBankId() == null ? 0 : request.getBankId());
 
-        Integer next = jdbcTemplate.queryForObject("SELECT COUNT(id)+1 FROM prod_purchase", Integer.class);
-        final String purchaseNo = "GRN-" + (next == null ? 1 : next);
+        final String purchaseNo = nextPurchaseNo();
 
         KeyHolder keys = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
@@ -417,7 +434,7 @@ public class InventoryService {
             purchaseId = Long.parseLong(search.trim());
         } catch (NumberFormatException e) {
             List<Long> ids = jdbcTemplate.query(
-                    "SELECT id FROM prod_purchase WHERE prno = ? AND is_cancelled = 0 LIMIT 1",
+                    "SELECT id FROM prod_purchase WHERE prno = ? AND is_cancelled = 0" + BranchScope.and() + " LIMIT 1",
                     (rs, i) -> rs.getLong(1),
                     search.trim()
             );
@@ -681,9 +698,14 @@ public class InventoryService {
 
     private long resolveProductId(PurchaseLineRequest line) {
         if (line.getProductId() != null && line.getProductId() > 0) {
+            BranchScope.requireOwned(jdbcTemplate, "prod_product", line.getProductId(), "Product not found: " + line.getName());
             return line.getProductId();
         }
-        List<Long> ids = jdbcTemplate.query("SELECT id FROM prod_product WHERE NAME =?", (rs, i) -> rs.getLong(1), line.getName());
+        List<Long> ids = jdbcTemplate.query(
+                "SELECT id FROM prod_product WHERE NAME =?" + BranchScope.and(),
+                (rs, i) -> rs.getLong(1),
+                line.getName()
+        );
         if (ids.isEmpty()) {
             throw new RuntimeException("Product not found: " + line.getName());
         }
@@ -695,7 +717,8 @@ public class InventoryService {
                 "COALESCE(u.name,'') AS unitName, COALESCE(u.convertion_unit,'') AS convertion_unit, " +
                 "COALESCE(u.convertion_calculation,1) AS convertion_calculation, COALESCE(a.gst,0) AS gst " +
                 "FROM prod_product a JOIN prod_category b ON a.category_id=b.id JOIN prod_brands c ON a.brand_id=c.id " +
-                "JOIN prod_batch d ON a.id=d.product_id LEFT JOIN prod_units u ON u.id=a.unit_id WHERE " + where;
+                "JOIN prod_batch d ON a.id=d.product_id LEFT JOIN prod_units u ON u.id=a.unit_id WHERE " + where +
+                BranchScope.and("a") + BranchScope.and("b") + BranchScope.and("c");
     }
 
     private PurchaseProductData mapProduct(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
@@ -735,8 +758,8 @@ public class InventoryService {
 
     private boolean nameExists(String name, Long excludeId) {
         List<Long> ids = excludeId != null && excludeId > 0
-                ? jdbcTemplate.query("SELECT id FROM prod_supplier WHERE name = ? AND id != ?", (rs, i) -> rs.getLong(1), name, excludeId)
-                : jdbcTemplate.query("SELECT id FROM prod_supplier WHERE name = ?", (rs, i) -> rs.getLong(1), name);
+                ? jdbcTemplate.query("SELECT id FROM prod_supplier WHERE name = ? AND id != ?" + BranchScope.and(), (rs, i) -> rs.getLong(1), name, excludeId)
+                : jdbcTemplate.query("SELECT id FROM prod_supplier WHERE name = ?" + BranchScope.and(), (rs, i) -> rs.getLong(1), name);
         return !ids.isEmpty();
     }
 

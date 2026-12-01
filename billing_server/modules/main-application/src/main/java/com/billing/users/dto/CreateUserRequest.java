@@ -9,5 +9,6 @@ public class CreateUserRequest {
     private String fullName;
     private String userName;
     private String password;
+    private Long branchId;
     private List<Long> moduleIds;
 }

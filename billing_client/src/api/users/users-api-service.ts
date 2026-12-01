@@ -4,7 +4,11 @@ export class UsersApiService {
   private http = new HttpClientWrapper();
 
   modules = () => this.http.get('/v1/users/modules');
-  list = () => this.http.get('/v1/users/list');
+  companies = () => this.http.get('/v1/users/companies');
+  list = (branchId?: number) => {
+    const query = branchId ? `?branchId=${branchId}` : '';
+    return this.http.get(`/v1/users/list${query}`);
+  };
   create = (payload: any) => this.http.post('/v1/users', payload);
 
   permissions = (id: number) => this.http.get(`/v1/users/${id}/permissions`);

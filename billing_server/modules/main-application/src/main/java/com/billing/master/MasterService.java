@@ -19,6 +19,7 @@ import com.billing.master.dto.StockAdjustRequest;
 import com.billing.master.dto.StockProductData;
 import com.billing.master.dto.UnitData;
 import com.billing.master.dto.UnitSaveRequest;
+import com.billing.branch.BranchScope;
 import com.billing.common.JdbcPageHelper;
 import com.billing.core.pagination.PageResult;
 import lombok.RequiredArgsConstructor;
@@ -76,14 +77,14 @@ public class MasterService {
 
     public List<NamedItemData> categoriesAll() {
         return jdbcTemplate.query(
-                "SELECT id, NAME AS name FROM prod_category WHERE is_active = 1 ORDER BY NAME",
+                "SELECT id, NAME AS name FROM prod_category WHERE is_active = 1 " + BranchScope.and() + " ORDER BY NAME",
                 this::mapNamed
         );
     }
 
     public PageResult<NamedItemData> categories(int page, int size, String q) {
         StringBuilder sql = new StringBuilder(
-                "SELECT id, NAME AS name FROM prod_category WHERE is_active = 1 "
+                "SELECT id, NAME AS name FROM prod_category WHERE is_active = 1 " + BranchScope.and()
         );
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
@@ -101,6 +102,7 @@ public class MasterService {
             throw new RuntimeException("Object name already exists!");
         }
         if (request.getId() != null && request.getId() > 0) {
+            BranchScope.requireOwned(jdbcTemplate, "prod_category", request.getId(), "Category not found");
             jdbcTemplate.update("UPDATE prod_category SET name = ? WHERE id = ?", name, request.getId());
         } else {
             jdbcTemplate.update("INSERT INTO prod_category(NAME, date, time) VALUES (?, NOW(), NOW())", name);
@@ -109,19 +111,20 @@ public class MasterService {
 
     @Transactional
     public void blockCategory(Long id) {
+        BranchScope.requireOwned(jdbcTemplate, "prod_category", id, "Category not found");
         jdbcTemplate.update("UPDATE prod_category SET is_active = 0 WHERE id = ?", id);
     }
 
     public List<NamedItemData> brandsAll() {
         return jdbcTemplate.query(
-                "SELECT id, NAME AS name FROM prod_brands WHERE is_active = 1 ORDER BY NAME",
+                "SELECT id, NAME AS name FROM prod_brands WHERE is_active = 1 " + BranchScope.and() + " ORDER BY NAME",
                 this::mapNamed
         );
     }
 
     public PageResult<NamedItemData> brands(int page, int size, String q) {
         StringBuilder sql = new StringBuilder(
-                "SELECT id, NAME AS name FROM prod_brands WHERE is_active = 1 "
+                "SELECT id, NAME AS name FROM prod_brands WHERE is_active = 1 " + BranchScope.and()
         );
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
@@ -139,6 +142,7 @@ public class MasterService {
             throw new RuntimeException("Brand name already exists!");
         }
         if (request.getId() != null && request.getId() > 0) {
+            BranchScope.requireOwned(jdbcTemplate, "prod_brands", request.getId(), "Brand not found");
             jdbcTemplate.update("UPDATE prod_brands SET name = ? WHERE id = ?", name, request.getId());
         } else {
             jdbcTemplate.update("INSERT INTO prod_brands(NAME, date, time) VALUES (?, NOW(), NOW())", name);
@@ -147,12 +151,13 @@ public class MasterService {
 
     @Transactional
     public void blockBrand(Long id) {
+        BranchScope.requireOwned(jdbcTemplate, "prod_brands", id, "Brand not found");
         jdbcTemplate.update("UPDATE prod_brands SET is_active = 0 WHERE id = ?", id);
     }
 
     public PageResult<UnitData> units(int page, int size, String q) {
         StringBuilder sql = new StringBuilder(
-                "SELECT id, name, convertion_unit, convertion_calculation, is_active FROM prod_units WHERE 1=1 "
+                "SELECT id, name, convertion_unit, convertion_calculation, is_active FROM prod_units WHERE 1=1 " + BranchScope.and() + " "
         );
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
@@ -165,7 +170,7 @@ public class MasterService {
 
     public List<UnitData> activeUnits() {
         return jdbcTemplate.query(
-                "SELECT id, name, convertion_unit, convertion_calculation, is_active FROM prod_units WHERE is_active = 1 ORDER BY name",
+                "SELECT id, name, convertion_unit, convertion_calculation, is_active FROM prod_units WHERE is_active = 1 " + BranchScope.and() + " ORDER BY name",
                 this::mapUnit
         );
     }
@@ -195,7 +200,7 @@ public class MasterService {
 
     public List<CustomerMasterData> customersAll() {
         return jdbcTemplate.query(
-                customerSelectSql() + " WHERE is_active = 1 ORDER BY name",
+                customerSelectSql() + " WHERE is_active = 1 " + BranchScope.and() + " ORDER BY name",
                 this::mapCustomer
         );
     }
@@ -203,7 +208,7 @@ public class MasterService {
     public PageResult<CustomerMasterData> customers(int page, int size, String q) {
         StringBuilder sql = new StringBuilder(customerSelectSql());
         List<Object> args = new ArrayList<>();
-        sql.append(" WHERE is_active = 1 ");
+        sql.append(" WHERE is_active = 1 ").append(BranchScope.and());
         if (q != null && !q.isBlank()) {
             sql.append("AND (name LIKE ? OR phone_number LIKE ? OR gstin LIKE ? OR address LIKE ?) ");
             String like = "%" + q.trim() + "%";
@@ -293,6 +298,7 @@ public class MasterService {
 
     public PageResult<ProductMasterData> products(int page, int size, String q) {
         StringBuilder sql = new StringBuilder(PRODUCT_LIST_SQL);
+        sql.append(BranchScope.and("a")).append(BranchScope.and("b")).append(BranchScope.and("c"));
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             sql.append("AND (a.name LIKE ? OR a.code LIKE ?) ");
@@ -330,7 +336,7 @@ public class MasterService {
 
     public List<ProductOptionData> productOptions() {
         return jdbcTemplate.query(
-                "SELECT id, NAME AS name, code FROM prod_product WHERE is_active = 1 ORDER BY NAME",
+                "SELECT id, NAME AS name, code FROM prod_product WHERE is_active = 1 " + BranchScope.and() + " ORDER BY NAME",
                 (rs, i) -> {
                     ProductOptionData row = new ProductOptionData();
                     row.setId(rs.getLong("id"));
@@ -352,6 +358,12 @@ public class MasterService {
         }
         if (request.getUnitId() == null || request.getUnitId() <= 0) {
             throw new RuntimeException("Unit is required");
+        }
+        BranchScope.requireOwned(jdbcTemplate, "prod_category", request.getCategoryId(), "Select a valid category");
+        BranchScope.requireOwned(jdbcTemplate, "prod_brands", request.getBrandId(), "Select a valid brand");
+        BranchScope.requireOwned(jdbcTemplate, "prod_units", request.getUnitId(), "Select a valid unit");
+        if (request.getId() != null && request.getId() > 0) {
+            BranchScope.requireOwned(jdbcTemplate, "prod_product", request.getId(), "Product not found");
         }
         String code = request.getCode() == null || request.getCode().isBlank() ? "0" : request.getCode().trim();
         double costValue = nz(request.getCost());
@@ -439,6 +451,7 @@ public class MasterService {
 
     @Transactional
     public void blockProduct(Long id) {
+        BranchScope.requireOwned(jdbcTemplate, "prod_product", id, "Product not found");
         jdbcTemplate.update("UPDATE prod_product SET is_active = 0 WHERE id = ?", id);
     }
 
@@ -454,6 +467,7 @@ public class MasterService {
                         "LEFT JOIN prod_units e ON a.unit_id = e.id " +
                         "WHERE a.is_active = 1 "
         );
+        sql.append(BranchScope.and("a")).append(BranchScope.and("b")).append(BranchScope.and("c"));
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             sql.append("AND (a.name LIKE ? OR a.code LIKE ?) ");
@@ -559,7 +573,7 @@ public class MasterService {
                 "SELECT c.id, p.name, p.code, c.quantity, p.id AS comp_prod_id " +
                         "FROM prod_product_components c " +
                         "JOIN prod_product p ON c.component_product_id = p.id " +
-                        "WHERE c.product_id = ? AND p.is_active = 1",
+                        "WHERE c.product_id = ? AND p.is_active = 1" + BranchScope.and("c") + BranchScope.and("p"),
                 (rs, i) -> {
                     ComponentData row = new ComponentData();
                     row.setId(rs.getLong("id"));
@@ -581,6 +595,8 @@ public class MasterService {
         if (request.getProductId().equals(request.getComponentProductId())) {
             throw new RuntimeException("Main product and component cannot be the same");
         }
+        BranchScope.requireOwned(jdbcTemplate, "prod_product", request.getProductId(), "Select a valid main product");
+        BranchScope.requireOwned(jdbcTemplate, "prod_product", request.getComponentProductId(), "Select a valid component product");
         double qty = nz(request.getQuantity());
         if (qty <= 0) {
             throw new RuntimeException("Quantity must be greater than 0");
@@ -597,7 +613,7 @@ public class MasterService {
     }
 
     public PageResult<CafeTableData> cafeTables(int page, int size, String q) {
-        StringBuilder sql = new StringBuilder("SELECT id, name, is_occupied FROM order_tables WHERE 1=1 ");
+        StringBuilder sql = new StringBuilder("SELECT id, name, is_occupied FROM order_tables WHERE 1=1 " + BranchScope.and());
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             sql.append("AND name LIKE ? ");
@@ -639,6 +655,7 @@ public class MasterService {
                         "JOIN prod_batch b ON b.product_id = p.id " +
                         "WHERE p.is_active = 1 "
         );
+        sql.append(BranchScope.and("p")).append(BranchScope.and("c")).append(BranchScope.and("br"));
         List<Object> args = new ArrayList<>();
         if (name != null && !name.isBlank()) {
             sql.append("AND p.name LIKE ? ");
@@ -697,6 +714,7 @@ public class MasterService {
                         "LEFT JOIN prod_units u ON p.unit_id = u.id " +
                         "WHERE p.is_active = 1 "
         );
+        sql.append(BranchScope.and("p"));
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
             sql.append("AND (p.name LIKE ? OR p.code LIKE ?) ");
@@ -745,7 +763,7 @@ public class MasterService {
 
     private UnitData unitById(Long id) {
         List<UnitData> rows = jdbcTemplate.query(
-                "SELECT id, name, convertion_unit, convertion_calculation, is_active FROM prod_units WHERE id = ?",
+                "SELECT id, name, convertion_unit, convertion_calculation, is_active FROM prod_units WHERE id = ?" + BranchScope.and(),
                 this::mapUnit,
                 id
         );
@@ -770,9 +788,9 @@ public class MasterService {
     }
 
     private boolean nameExists(String table, String name, Long excludeId) {
-        String sql = "SELECT id FROM " + table + " WHERE name = ?";
+        String sql = "SELECT id FROM " + table + " WHERE name = ?" + BranchScope.and();
         List<Long> ids = excludeId != null && excludeId > 0
-                ? jdbcTemplate.query("SELECT id FROM " + table + " WHERE name = ? AND id != ?", (rs, i) -> rs.getLong(1), name, excludeId)
+                ? jdbcTemplate.query("SELECT id FROM " + table + " WHERE name = ? AND id != ?" + BranchScope.and(), (rs, i) -> rs.getLong(1), name, excludeId)
                 : jdbcTemplate.query(sql, (rs, i) -> rs.getLong(1), name);
         return !ids.isEmpty();
     }
@@ -784,10 +802,10 @@ public class MasterService {
         }
         List<Long> ids = excludeId != null && excludeId > 0
                 ? jdbcTemplate.query(
-                        "SELECT id FROM customers WHERE name = ? AND IFNULL(NULLIF(TRIM(phone_number), '-'), '') = ? AND id != ?",
+                        "SELECT id FROM customers WHERE name = ? AND IFNULL(NULLIF(TRIM(phone_number), '-'), '') = ? AND id != ?" + BranchScope.and(),
                         (rs, i) -> rs.getLong(1), name, normalizedPhone, excludeId)
                 : jdbcTemplate.query(
-                        "SELECT id FROM customers WHERE name = ? AND IFNULL(NULLIF(TRIM(phone_number), '-'), '') = ?",
+                        "SELECT id FROM customers WHERE name = ? AND IFNULL(NULLIF(TRIM(phone_number), '-'), '') = ?" + BranchScope.and(),
                         (rs, i) -> rs.getLong(1), name, normalizedPhone);
         return !ids.isEmpty();
     }

@@ -7,6 +7,7 @@ export class AdminApiService {
 
   company = () => this.http.get('/v1/admin/company');
   saveCompany = (payload: any) => this.http.post('/v1/admin/company', payload);
+  addBranch = (payload: any) => this.http.post('/v1/admin/company/branch', payload);
   users = () => this.http.get('/v1/admin/users');
 
   bills = (from: string, to: string, userId?: number) => {

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -28,9 +29,14 @@ public class UserAdminController {
         return ok(userAdminService.modules());
     }
 
+    @GetMapping("/companies")
+    public ResponseDO companies() {
+        return ok(userAdminService.companies());
+    }
+
     @GetMapping("/list")
-    public ResponseDO users() {
-        return ok(userAdminService.users());
+    public ResponseDO users(@RequestParam(required = false) Long branchId) {
+        return ok(userAdminService.users(branchId));
     }
 
     @PostMapping

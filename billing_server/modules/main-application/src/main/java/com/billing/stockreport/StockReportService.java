@@ -1,5 +1,6 @@
 package com.billing.stockreport;
 
+import com.billing.branch.BranchScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,7 @@ public class StockReportService {
 
     public List<Map<String, Object>> products() {
         return jdbcTemplate.query(
-                "SELECT id, NAME AS name FROM prod_product WHERE is_active = 1 ORDER BY NAME",
+                "SELECT id, NAME AS name FROM prod_product WHERE is_active = 1 " + BranchScope.and() + " ORDER BY NAME",
                 (rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("id", rs.getLong("id"));
@@ -40,7 +41,7 @@ public class StockReportService {
                         + "IFNULL(u.name,'') AS unit_name, b.category_id, IFNULL(c.name,'') AS category_name, IFNULL(u.convertion_unit,'') AS convertion_unit "
                         + "FROM prod_batch a JOIN prod_product b ON b.id = a.product_id "
                         + "LEFT JOIN prod_units u ON u.id = b.unit_id LEFT JOIN prod_category c ON c.id = b.category_id "
-                        + "WHERE a.stock > 0 AND IFNULL(b.is_active, 0) = 1 "
+                        + "WHERE a.stock > 0 AND IFNULL(b.is_active, 0) = 1 " + BranchScope.and("a") + BranchScope.and("b")
         );
         List<Object> args = new ArrayList<>();
         if (categoryId != null && categoryId > 0) {
@@ -70,7 +71,7 @@ public class StockReportService {
                         + "LEFT JOIN prod_batch lb ON lb.id = (SELECT MAX(id) FROM prod_batch WHERE product_id = b.id) "
                         + "LEFT JOIN prod_units u ON u.id = b.unit_id "
                         + "LEFT JOIN prod_category c ON c.id = b.category_id "
-                        + "WHERE IFNULL(b.is_active, 0) = 1 "
+                        + "WHERE IFNULL(b.is_active, 0) = 1 " + BranchScope.and("b")
                         + "GROUP BY b.id, b.name, b.code, lb.cost, lb.mrp, lb.disc_type, lb.discount, "
                         + "u.name, b.category_id, c.name, u.convertion_unit "
                         + "HAVING IFNULL(SUM(a.stock), 0) <= 0 "

@@ -1,14 +1,20 @@
 import React, { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { usersApi, usersData, usersError } from '../../../api/users/users-api-service';
+import { RootState } from '../../../state/store';
 import '../master/Master.css';
 import './Users.css';
 import PermissionTiles, { PermissionBar, type PermItem } from './PermissionTiles';
 
-const empty = { fullName: '', userName: '', password: '' };
+const empty = { fullName: '', userName: '', password: '', branchId: '' };
+type CompanyOpt = { id: number; name: string; branchCode?: string };
 
 const CreateUserPage: React.FC = () => {
+  const isAdmin = Number(useSelector((s: RootState) => s.loginData.isAdmin)) === 1;
+  const loginBranchId = Number(useSelector((s: RootState) => s.loginData.branchId)) || 0;
   const [form, setForm] = useState(empty);
+  const [companies, setCompanies] = useState<CompanyOpt[]>([]);
   const [modules, setModules] = useState<PermItem[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -18,7 +24,19 @@ const CreateUserPage: React.FC = () => {
     usersApi.modules()
       .then((res) => setModules(usersData<PermItem[]>(res) || []))
       .catch((err) => toast.error(usersError(err, 'Could not load modules')));
-  }, []);
+    if (isAdmin) {
+      usersApi.companies()
+        .then((res) => {
+          const rows = usersData<CompanyOpt[]>(res) || [];
+          setCompanies(rows);
+          setForm((prev) => ({
+            ...prev,
+            branchId: prev.branchId || (loginBranchId ? String(loginBranchId) : (rows[0] ? String(rows[0].id) : '')),
+          }));
+        })
+        .catch((err) => toast.error(usersError(err, 'Could not load companies')));
+    }
+  }, [isAdmin, loginBranchId]);
 
   const toggle = (id: number) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -30,16 +48,21 @@ const CreateUserPage: React.FC = () => {
       toast.warning('Full name, username and password are required');
       return;
     }
+    if (isAdmin && !form.branchId) {
+      toast.warning('Select a company');
+      return;
+    }
     setBusy(true);
     try {
       await usersApi.create({
         fullName: form.fullName.trim(),
         userName: form.userName.trim(),
         password: form.password,
+        branchId: isAdmin && form.branchId ? Number(form.branchId) : undefined,
         moduleIds: selected,
       });
       toast.success('User created');
-      setForm(empty);
+      setForm({ ...empty, branchId: form.branchId });
       setSelected([]);
     } catch (err) {
       toast.error(usersError(err, 'Could not create user'));
@@ -55,6 +78,21 @@ const CreateUserPage: React.FC = () => {
         <div className="mst-card usr-form-card">
           <div className="mst-card-h">Account details</div>
           <div className="mst-card-b">
+            {isAdmin && (
+              <div className="mst-fg">
+                <label>Company <span className="req">*</span></label>
+                <select
+                  className="mst-sel"
+                  value={form.branchId}
+                  onChange={(e) => setForm({ ...form, branchId: e.target.value })}
+                >
+                  <option value="">Select company</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="mst-fg">
               <label>Full Name <span className="req">*</span></label>
               <input

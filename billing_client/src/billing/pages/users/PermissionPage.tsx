@@ -1,16 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { usersApi, usersData, usersError } from '../../../api/users/users-api-service';
+import { RootState } from '../../../state/store';
 import '../master/Master.css';
 import './Users.css';
 import PermissionTiles, { PermissionBar, type PermItem } from './PermissionTiles';
 
 type Kind = 'module' | 'special';
 type UserOpt = { id: number; name: string };
+type CompanyOpt = { id: number; name: string };
 type Perms = { userId: number; name: string; all: PermItem[]; selectedIds: number[] };
 
 const PermissionPage: React.FC<{ kind: Kind }> = ({ kind }) => {
   const isModule = kind === 'module';
+  const isAdmin = Number(useSelector((s: RootState) => s.loginData.isAdmin)) === 1;
+  const loginBranchId = Number(useSelector((s: RootState) => s.loginData.branchId)) || 0;
+  const [companies, setCompanies] = useState<CompanyOpt[]>([]);
+  const [branchId, setBranchId] = useState('');
   const [users, setUsers] = useState<UserOpt[]>([]);
   const [userId, setUserId] = useState('');
   const [items, setItems] = useState<PermItem[]>([]);
@@ -23,10 +30,36 @@ const PermissionPage: React.FC<{ kind: Kind }> = ({ kind }) => {
   );
 
   useEffect(() => {
-    usersApi.list()
+    if (!isAdmin) {
+      usersApi.list()
+        .then((res) => setUsers(usersData<UserOpt[]>(res) || []))
+        .catch((err) => toast.error(usersError(err, 'Could not load users')));
+      return;
+    }
+    usersApi.companies()
+      .then((res) => {
+        const rows = usersData<CompanyOpt[]>(res) || [];
+        setCompanies(rows);
+        setBranchId((prev) => prev || (loginBranchId ? String(loginBranchId) : (rows[0] ? String(rows[0].id) : '')));
+      })
+      .catch((err) => toast.error(usersError(err, 'Could not load companies')));
+  }, [isAdmin, loginBranchId]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      return;
+    }
+    setUserId('');
+    setItems([]);
+    setSelected([]);
+    if (!branchId) {
+      setUsers([]);
+      return;
+    }
+    usersApi.list(Number(branchId))
       .then((res) => setUsers(usersData<UserOpt[]>(res) || []))
       .catch((err) => toast.error(usersError(err, 'Could not load users')));
-  }, []);
+  }, [isAdmin, branchId]);
 
   const load = async (id: string) => {
     setUserId(id);
@@ -79,18 +112,40 @@ const PermissionPage: React.FC<{ kind: Kind }> = ({ kind }) => {
       </h2>
 
       <div className="mst-card" style={{ marginBottom: 12 }}>
-        <div className="mst-card-h">{isModule ? 'Choose user' : 'Choose user'}</div>
+        <div className="mst-card-h">{isAdmin ? 'Choose company and user' : 'Choose user'}</div>
         <div className="mst-card-b">
           <div className="usr-picker">
             <span className="usr-avatar">{userId ? initial : <i className="fas fa-user" />}</span>
-            <div className="mst-fg">
-              <label>Staff member</label>
-              <select className="mst-sel" value={userId} onChange={(e) => load(e.target.value)}>
-                <option value="">Select a user to edit access</option>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>{u.name}</option>
-                ))}
-              </select>
+            <div className={isAdmin ? 'usr-picker-grid' : undefined} style={{ flex: 1, minWidth: 0 }}>
+              {isAdmin && (
+                <div className="mst-fg">
+                  <label>Company</label>
+                  <select
+                    className="mst-sel"
+                    value={branchId}
+                    onChange={(e) => setBranchId(e.target.value)}
+                  >
+                    <option value="">Select company</option>
+                    {companies.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="mst-fg">
+                <label>Staff member</label>
+                <select
+                  className="mst-sel"
+                  value={userId}
+                  onChange={(e) => load(e.target.value)}
+                  disabled={isAdmin && !branchId}
+                >
+                  <option value="">{isAdmin && !branchId ? 'Select a company first' : 'Select a user to edit access'}</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>{u.name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
         </div>
@@ -100,7 +155,11 @@ const PermissionPage: React.FC<{ kind: Kind }> = ({ kind }) => {
         <div className="mst-card">
           <div className="usr-empty">
             <i className={isModule ? 'fas fa-layer-group' : 'fas fa-unlock-alt'} />
-            <p>Select a user to view and update {isModule ? 'menu' : 'special'} permissions.</p>
+            <p>
+              {isAdmin && !branchId
+                ? 'Select a company, then a user to view and update permissions.'
+                : `Select a user to view and update ${isModule ? 'menu' : 'special'} permissions.`}
+            </p>
           </div>
         </div>
       ) : (

@@ -1,5 +1,6 @@
 package com.billing.statistics;
 
+import com.billing.branch.BranchScope;
 import com.billing.pos.BillingReadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -241,7 +242,7 @@ public class StatisticsService {
                         + "LEFT JOIN prod_product p ON p.category_id = c.id "
                         + "LEFT JOIN prod_bill_details bd ON bd.prod_id = p.id "
                         + "LEFT JOIN prod_bill b ON b.id = bd.bill_id AND b.is_cancelled = 0 AND b.date BETWEEN ? AND ? "
-                        + "WHERE c.is_active = 1 GROUP BY c.id, c.name ORDER BY total_amount DESC",
+                        + "WHERE c.is_active = 1 " + BranchScope.and("c") + " GROUP BY c.id, c.name ORDER BY total_amount DESC",
                 (rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("catId", rs.getLong("id"));
@@ -305,7 +306,7 @@ public class StatisticsService {
                         + "FROM prod_product p "
                         + "LEFT JOIN prod_bill_details bd ON bd.prod_id = p.id "
                         + "LEFT JOIN prod_bill b ON b.id = bd.bill_id AND b.is_cancelled = 0 AND b.date BETWEEN ? AND ? "
-                        + "WHERE p.category_id = ? GROUP BY p.id, p.name ORDER BY total_amount DESC",
+                        + "WHERE p.category_id = ? " + BranchScope.and("p") + " GROUP BY p.id, p.name ORDER BY total_amount DESC",
                 (rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
                     row.put("productId", rs.getLong("id"));

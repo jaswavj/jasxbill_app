@@ -37,6 +37,12 @@ public class BasicAuthenticationFilter implements Filter {
         HttpServletResponse response = (HttpServletResponse) res;
 
         try {
+            String path = request.getRequestURI() == null ? "" : request.getRequestURI();
+            if (path.endsWith("/api/v1/login") || path.endsWith("/api/v1/login-options")) {
+                chain.doFilter(req, res);
+                return;
+            }
+
             String authHeader = request.getHeader("Authorization");
             if (authHeader == null || authHeader.isBlank()) {
                 chain.doFilter(req, res);
@@ -67,14 +73,20 @@ public class BasicAuthenticationFilter implements Filter {
                 return;
             }
 
+            Object rawBranchId = claims.get(AccessTokenUtils.BRANCH_ID);
+            Long branchId = rawBranchId instanceof Number
+                    ? ((Number) rawBranchId).longValue()
+                    : user.get().getBranchId();
+
             if (accessTokenUtils.shouldRefresh(claims)) {
-                String newToken = accessTokenUtils.generateAccessToken(userId);
+                String newToken = accessTokenUtils.generateAccessToken(userId, branchId);
                 response.setHeader("Authorization", "Bearer " + newToken);
             }
 
             AppUser appUser = new AppUser();
             appUser.setUser(user.get());
             appUser.setId(userId);
+            appUser.setBranchId(branchId);
             AppContext.set(appUser);
 
             chain.doFilter(req, res);
