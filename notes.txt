@@ -11,3 +11,4 @@ for electron(exe)
 npm run electron:build(env.electron and D:\MYFILES\billing\JASXBILL\billing_client\electron\desktop-config.json 
 
 for andriod app
+npm run android:sync (.env.android)

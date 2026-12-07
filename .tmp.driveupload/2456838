@@ -1,1 +1,0 @@
-import{r as s}from"./index-TnGEl8nZ.js";import{m as o,c as d}from"./master-api-service-tAq19mgy.js";const h=()=>{const[a,t]=s.useState({head1:"Category",head2:"Brand",head3:"Product"});return s.useEffect(()=>{o.lookups().then(r=>{const e=d(r);e!=null&&e.headings&&t(e.headings)}).catch(()=>{})},[]),a};export{h as u};
