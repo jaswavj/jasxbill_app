@@ -33,7 +33,9 @@ public class CORSFilter implements Filter {
         String originHeader = request.getHeader("Origin");
         List<String> allowOrigin = corsProperties.getAllowedOrigins();
         boolean isAllowed = originHeader != null && (
-                (allowOrigin != null && allowOrigin.contains(originHeader)) || isLocalNetworkOrigin(originHeader)
+                isCapacitorOrigin(originHeader)
+                        || (allowOrigin != null && allowOrigin.contains(originHeader))
+                        || isLocalNetworkOrigin(originHeader)
         );
 
         if (originHeader != null && !isAllowed) {
@@ -60,12 +62,20 @@ public class CORSFilter implements Filter {
         chain.doFilter(req, res);
     }
 
+    private boolean isCapacitorOrigin(String origin) {
+        return "https://localhost".equals(origin)
+                || "capacitor://localhost".equals(origin)
+                || "ionic://localhost".equals(origin)
+                || origin.startsWith("https://localhost:");
+    }
+
     private boolean isLocalNetworkOrigin(String origin) {
         if (origin == null) {
             return false;
         }
         if (Boolean.TRUE.equals(corsProperties.getAllowLocalhost()) &&
-                (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1"))) {
+                (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")
+                        || origin.startsWith("https://localhost") || origin.startsWith("https://127.0.0.1"))) {
             return true;
         }
         String pattern = corsProperties.getLocalNetworkPattern();

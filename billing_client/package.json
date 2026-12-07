@@ -13,9 +13,14 @@
     "build:prod": "vite build --mode production",
     "preview": "vite preview",
     "electron:dev": "electron .",
-    "electron:build": "vite build --mode electron && node electron/patch-nsis.cjs && electron-builder --win nsis --config.win.signAndEditExecutable=false"
+    "electron:build": "vite build --mode electron && node electron/patch-nsis.cjs && electron-builder --win nsis --config.win.signAndEditExecutable=false",
+    "android:sync": "vite build --mode android && npx cap sync android",
+    "android:open": "npx cap open android",
+    "android:apk": "vite build --mode android && npx cap sync android && cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/core": "^9.1.0",
     "@fontsource/plus-jakarta-sans": "^5.2.0",
     "@fortawesome/fontawesome-free": "6.7.2",
     "@fortawesome/fontawesome-svg-core": "^6.5.1",
@@ -40,6 +45,7 @@
     "typescript": "^4.9.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.0",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^35.2.1",
     "electron-builder": "^25.1.8",
