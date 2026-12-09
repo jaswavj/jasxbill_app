@@ -96,6 +96,7 @@ const drawBillPng = (bill: any, shop: string): string => {
   const itemDisc = Number(bill?.productDiscount || 0);
   const extraDisc = Number(bill?.extraDiscount || 0);
   const exch = Number(bill?.exchangePointUsed || 0);
+  const loyaltyUsed = Number(bill?.loyaltyPointUsed || 0);
   const thisDue = Number(bill?.balance || 0);
   const scale = 2;
   const canvas = document.createElement('canvas');
@@ -232,6 +233,7 @@ const drawBillPng = (bill: any, shop: string): string => {
   if (itemDisc > 0) moneyRow('Item discount', `- ₹${money(itemDisc)}`, { muted: true });
   if (extraDisc > 0) moneyRow('Extra discount', `- ₹${money(extraDisc)}`, { muted: true });
   if (exch > 0) moneyRow('Exchange point', `- ₹${money(exch)}`, { muted: true });
+  if (loyaltyUsed > 0) moneyRow('Loyalty', `- ₹${money(loyaltyUsed)}`, { muted: true });
 
   roundRect(ctx, pad, y, inner, 38, 8);
   ctx.fillStyle = '#0b2545';
@@ -306,6 +308,7 @@ export async function openBillWhatsApp(card: Card) {
   const extra = Number(bill?.extraDiscount || 0);
   const itemDisc = Number(bill?.productDiscount || 0);
   const exch = Number(bill?.exchangePointUsed ?? card.exchPoint ?? 0);
+  const loyaltyUsed = Number(bill?.loyaltyPointUsed || 0);
   const payable = Number(bill?.payable ?? card.payable ?? 0);
   const total = Number(bill?.priceTotal || 0);
   const paid = Number(bill?.paid || 0);
@@ -331,6 +334,7 @@ export async function openBillWhatsApp(card: Card) {
       itemDisc > 0 && `Item Disc: ₹${money(itemDisc)}`,
       extra > 0 && `Extra Disc: ₹${money(extra)}`,
       exch > 0 && `Exchange Point: ₹${money(exch)}`,
+      loyaltyUsed > 0 && `Loyalty: ₹${money(loyaltyUsed)}`,
       `*Payable: ₹${money(payable)}*`,
       paid > 0 && `Paid: ₹${money(paid)}`,
       balance > 0 && `This Due: ₹${money(balance)}`,

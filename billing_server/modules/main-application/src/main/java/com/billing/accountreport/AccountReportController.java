@@ -26,9 +26,12 @@ public class AccountReportController {
                             @RequestParam(required = false, defaultValue = "0") Integer type,
                             @RequestParam(required = false, defaultValue = "0") Long userId,
                             @RequestParam(required = false, defaultValue = "0") Integer taxBill,
+                            @RequestParam(required = false, defaultValue = "0") Long categoryId,
+                            @RequestParam(required = false, defaultValue = "0") Long brandId,
+                            @RequestParam(required = false, defaultValue = "0") Long productId,
                             @RequestParam(defaultValue = "0") int page,
                             @RequestParam(defaultValue = "25") int size) {
-        var data = accountReportService.sales(from, to, mode, type, userId, taxBill);
+        var data = accountReportService.sales(from, to, mode, type, userId, taxBill, categoryId, brandId, productId);
         data.put("bills", JdbcPageHelper.slice((java.util.List<?>) data.get("bills"), page, size));
         data.put("dues", JdbcPageHelper.slice((java.util.List<?>) data.get("dues"), page, size));
         return ok(data);
@@ -111,6 +114,13 @@ public class AccountReportController {
     @GetMapping("/commission-customers")
     public ResponseDO commissionCustomers() {
         return ok(accountReportService.commissionCustomers());
+    }
+
+    @GetMapping("/loyalty")
+    public ResponseDO loyalty(@RequestParam String from,
+                              @RequestParam String to,
+                              @RequestParam(required = false, defaultValue = "0") Long customerId) {
+        return ok(accountReportService.loyalty(from, to, customerId));
     }
 
     @GetMapping("/gst/sales-summary")

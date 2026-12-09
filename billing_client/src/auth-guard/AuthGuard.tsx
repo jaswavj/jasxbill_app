@@ -10,7 +10,7 @@ const AuthGuard = ({ component }: any) => {
     const loginData = useSelector((s: RootState) => s.loginData);
     const loginApiService: LoginApiService = new LoginApiService();
     const storageService: StorageService = new StorageService();
-    const [isRestoring, setIsRestoring] = useState(true);
+    const [isRestoring, setIsRestoring] = useState(!loginData?.authorized);
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
@@ -25,11 +25,6 @@ const AuthGuard = ({ component }: any) => {
                 return;
             }
 
-            if (loginData?.authorized) {
-                setIsRestoring(false);
-                return;
-            }
-
             try {
                 const response = await loginApiService.getMe();
                 if (!response?.success || !response?.data) {
@@ -38,8 +33,10 @@ const AuthGuard = ({ component }: any) => {
                 dispatch(saveLoginDataAction(response.data));
                 storageService.setToken(response.data.accessToken);
             } catch {
-                dispatch(authLogout());
-                navigate('/login', { replace: true });
+                if (!loginData?.authorized) {
+                    dispatch(authLogout());
+                    navigate('/login', { replace: true });
+                }
             } finally {
                 if (isMounted) {
                     setIsRestoring(false);

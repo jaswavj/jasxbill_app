@@ -11,4 +11,6 @@ public class MasterLookupsData {
     private List<NamedItemData> brands;
     private List<UnitData> units;
     private List<ProductOptionData> products;
+    private Integer isTax;
+    private Integer isEnableCommission;
 }

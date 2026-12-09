@@ -16,8 +16,6 @@ const Dashboard = lazy(() => import('../billing/pages/Dashboard'));
 const BillingPage = lazy(() => import('../billing/pages/BillingPage'));
 const OrderListPage = lazy(() => import('../billing/pages/orders/OrderListPage'));
 const PrintBill = lazy(() => import('../billing/pages/PrintBill'));
-const CategoryPage = lazy(() => import('../billing/pages/master/CategoryPage'));
-const BrandsPage = lazy(() => import('../billing/pages/master/BrandsPage'));
 const ProductPage = lazy(() => import('../billing/pages/master/ProductPage'));
 const ConfigMaterialPage = lazy(() => import('../billing/pages/master/ConfigMaterialPage'));
 const ProductMasterPage = lazy(() => import('../billing/pages/master/ProductMasterPage'));
@@ -63,14 +61,12 @@ const ZeroStockPage = lazy(() => import('../billing/pages/stock-reports/ZeroStoc
 const ProductTransactionPage = lazy(() => import('../billing/pages/stock-reports/ProductTransactionPage'));
 const StockAdjustmentReportPage = lazy(() => import('../billing/pages/stock-reports/StockAdjustmentReportPage'));
 const SalesReportPage = lazy(() => import('../billing/pages/account-reports/SalesReportPage'));
-const SalesByCategoryPage = lazy(() => import('../billing/pages/account-reports/SalesByCategoryPage'));
-const SalesByDepartmentPage = lazy(() => import('../billing/pages/account-reports/SalesByDepartmentPage'));
-const SalesByProductPage = lazy(() => import('../billing/pages/account-reports/SalesByProductPage'));
 const SalesByCustomerPage = lazy(() => import('../billing/pages/account-reports/SalesByCustomerPage'));
 const SalesByAttenderPage = lazy(() => import('../billing/pages/account-reports/SalesByAttenderPage'));
 const DayAccountPage = lazy(() => import('../billing/pages/account-reports/DayAccountPage'));
 const DayBookPage = lazy(() => import('../billing/pages/account-reports/DayBookPage'));
 const CommissionReportPage = lazy(() => import('../billing/pages/account-reports/CommissionReportPage'));
+const LoyaltyReportPage = lazy(() => import('../billing/pages/account-reports/LoyaltyReportPage'));
 const GstSalesSummaryPage = lazy(() => import('../billing/pages/account-reports/GstSalesSummaryPage'));
 const GstBillWisePage = lazy(() => import('../billing/pages/account-reports/GstBillWisePage'));
 const GstItemWisePage = lazy(() => import('../billing/pages/account-reports/GstItemWisePage'));
@@ -102,16 +98,17 @@ const AppRouter = () => {
               <Route path="billing" element={<BillingPage />} />
               <Route path="billing/print/:billNo" element={<PrintBill />} />
               <Route path="order-list" element={<OrderListPage />} />
-              <Route path="master/category" element={<CategoryPage />} />
-              <Route path="master/brands" element={<BrandsPage />} />
+              <Route path="master/category" element={<Navigate to="/app/master/product" replace />} />
+              <Route path="master/brands" element={<Navigate to="/app/master/product" replace />} />
               <Route path="master/product" element={<ProductPage />} />
               <Route path="master/config-material" element={<ConfigMaterialPage />} />
               <Route path="master/product-master" element={<ProductMasterPage />} />
-              <Route path="master/stock" element={<StockPage />} />
+              <Route path="master/stock" element={<Navigate to="/app/inventory/stock" replace />} />
               <Route path="master/customers" element={<CustomersPage />} />
               <Route path="master/cafe-tables" element={<CafeTablesPage />} />
               <Route path="master/units" element={<UnitsPage />} />
               <Route path="master/barcode" element={<BarcodePage />} />
+              <Route path="inventory/stock" element={<StockPage />} />
               <Route path="inventory/supplier" element={<SupplierPage />} />
               <Route path="inventory/purchase" element={<PurchasePage />} />
               <Route path="inventory/purchase-return" element={<PurchaseReturnPage />} />
@@ -128,14 +125,15 @@ const AppRouter = () => {
               <Route path="stock-reports/product-transaction" element={<ProductTransactionPage />} />
               <Route path="stock-reports/stock-adjustment" element={<StockAdjustmentReportPage />} />
               <Route path="account-reports/sales" element={<SalesReportPage />} />
-              <Route path="account-reports/sales-by-category" element={<SalesByCategoryPage />} />
-              <Route path="account-reports/sales-by-department" element={<SalesByDepartmentPage />} />
-              <Route path="account-reports/sales-by-item" element={<SalesByProductPage />} />
+              <Route path="account-reports/sales-by-category" element={<Navigate to="/app/account-reports/sales" replace />} />
+              <Route path="account-reports/sales-by-department" element={<Navigate to="/app/account-reports/sales" replace />} />
+              <Route path="account-reports/sales-by-item" element={<Navigate to="/app/account-reports/sales" replace />} />
               <Route path="account-reports/sales-by-customer" element={<SalesByCustomerPage />} />
               <Route path="account-reports/sales-by-attender" element={<SalesByAttenderPage />} />
               <Route path="account-reports/day-account" element={<DayAccountPage />} />
               <Route path="account-reports/day-book" element={<DayBookPage />} />
               <Route path="account-reports/commission" element={<CommissionReportPage />} />
+              <Route path="account-reports/loyalty" element={<LoyaltyReportPage />} />
               <Route path="account-reports/gst-sales-summary" element={<GstSalesSummaryPage />} />
               <Route path="account-reports/gst-bill-wise" element={<GstBillWisePage />} />
               <Route path="account-reports/gst-item-wise" element={<GstItemWisePage />} />

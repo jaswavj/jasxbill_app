@@ -32,13 +32,17 @@ public class AccountReportService {
 
     private final JdbcTemplate jdbcTemplate;
 
-    public Map<String, Object> sales(String from, String to, Integer mode, Integer type, Long userId, Integer taxBill) {
+    public Map<String, Object> sales(String from, String to, Integer mode, Integer type, Long userId, Integer taxBill,
+                                     Long categoryId, Long brandId, Long productId) {
         String fromDate = required(from, "From date is required");
         String toDate = required(to, "To date is required");
         int modeId = mode == null ? 0 : mode;
         int typeId = type == null ? 0 : type;
         long uid = userId == null ? 0 : userId;
         int tax = taxBill == null ? 0 : taxBill;
+        long catId = categoryId == null ? 0 : categoryId;
+        long brId = brandId == null ? 0 : brandId;
+        long prodId = productId == null ? 0 : productId;
 
         String sql = "SELECT a.bill_display, a.total, a.prodDisc + a.extraDisc AS discount, IFNULL(a.exchPoint, 0) AS exch_point, "
                 + "a.payable, a.paid, a.date, a.time, b.user_name, "
@@ -70,8 +74,26 @@ public class AccountReportService {
         } else if (tax == 2) {
             sql += "AND IFNULL(a.is_tax_bill, 0) = 0 ";
         }
+        if (catId > 0 || brId > 0 || prodId > 0) {
+            sql += "AND EXISTS (SELECT 1 FROM prod_bill_details pd JOIN prod_product pp ON pp.id = pd.prod_id "
+                    + "WHERE pd.bill_id = a.id ";
+            if (prodId > 0) {
+                sql += "AND pp.id = ? ";
+                args.add(prodId);
+            }
+            if (catId > 0) {
+                sql += "AND pp.category_id = ? ";
+                args.add(catId);
+            }
+            if (brId > 0) {
+                sql += "AND pp.brand_id = ? ";
+                args.add(brId);
+            }
+            sql += BranchScope.and("pp") + ") ";
+        }
         sql += "GROUP BY a.id, a.bill_display, a.total, a.prodDisc, a.extraDisc, a.exchPoint, a.payable, a.paid, a.date, a.time, "
-                + "b.user_name, a.balance, a.currentBalance, a.cusName, a.cusPhn, a.paymentMode";
+                + "b.user_name, a.balance, a.currentBalance, a.cusName, a.cusPhn, a.paymentMode "
+                + "ORDER BY a.date DESC, a.time DESC, a.id DESC";
 
         List<Map<String, Object>> bills = jdbcTemplate.query(sql, (rs, i) -> {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -511,6 +533,60 @@ public class AccountReportService {
                     return row;
                 }
         );
+    }
+
+    public Map<String, Object> loyalty(String from, String to, Long customerId) {
+        String fromDate = required(from, "From date is required");
+        String toDate = required(to, "To date is required");
+        List<Object> args = new ArrayList<>();
+        StringBuilder sql = new StringBuilder(
+                "SELECT l.date_time, c.name AS customer_name, c.phone_number, IFNULL(b.bill_display, '') AS bill_no, "
+                        + "l.old_point, l.points, l.total_point, l.notes "
+                        + "FROM customers_loyalty_point l "
+                        + "JOIN customers c ON c.id = l.customer_id "
+                        + "LEFT JOIN prod_bill b ON b.id = l.bill_id "
+                        + "WHERE DATE(l.date_time) BETWEEN ? AND ? " + BranchScope.and("l")
+        );
+        args.add(fromDate);
+        args.add(toDate);
+        if (customerId != null && customerId > 0) {
+            sql.append(" AND l.customer_id = ? ");
+            args.add(customerId);
+        }
+        sql.append(" ORDER BY l.id DESC");
+        List<Map<String, Object>> entries = jdbcTemplate.query(sql.toString(), (rs, i) -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("dateTime", asStr(rs.getObject("date_time")));
+            row.put("customer", nz(rs.getString("customer_name")));
+            row.put("phone", nz(rs.getString("phone_number")));
+            row.put("billNo", nz(rs.getString("bill_no")));
+            row.put("oldPoint", rs.getDouble("old_point"));
+            double pts = rs.getDouble("points");
+            row.put("earned", pts > 0 ? pts : 0);
+            row.put("used", pts < 0 ? -pts : 0);
+            row.put("balance", rs.getDouble("total_point"));
+            row.put("notes", nz(rs.getString("notes")));
+            return row;
+        }, args.toArray());
+
+        List<Map<String, Object>> balances = jdbcTemplate.query(
+                "SELECT id, name, IFNULL(phone_number,'') AS phone, IFNULL(loyalty_point, 0) AS loyalty_point "
+                        + "FROM customers WHERE is_active = 1 AND IFNULL(loyalty_point, 0) > 0 " + BranchScope.and()
+                        + " ORDER BY loyalty_point DESC, name",
+                (rs, i) -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", rs.getLong("id"));
+                    row.put("customer", nz(rs.getString("name")));
+                    row.put("phone", nz(rs.getString("phone")));
+                    row.put("loyaltyPoint", rs.getDouble("loyalty_point"));
+                    return row;
+                }
+        );
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("entries", entries);
+        data.put("balances", balances);
+        return data;
     }
 
     public List<Map<String, Object>> gstSalesSummary(String from, String to) {

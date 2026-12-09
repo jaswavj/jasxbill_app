@@ -5,6 +5,7 @@ import ListPagination, { DEFAULT_PAGE_SIZE } from '../../components/ListPaginati
 import '../master/Master.css';
 import '../BillingPage.css';
 import ReportActions from '../account-reports/ReportActions';
+import PurchaseDetailModal from './PurchaseDetailModal';
 
 type Supplier = { id: number; name: string };
 type Row = {
@@ -20,18 +21,9 @@ type Row = {
   supplierName: string;
   prno: string;
 };
-type Detail = {
-  id: number;
-  productName: string;
-  quantity: number;
-  free: number;
-  rate: number;
-  mrp: number;
-  tax: number;
-  netAmt: number;
-};
-
 const today = () => new Date().toISOString().slice(0, 10);
+const money = (v?: number) =>
+  Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const PurchaseReportPage: React.FC = () => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -41,7 +33,6 @@ const PurchaseReportPage: React.FC = () => {
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
-  const [details, setDetails] = useState<Detail[] | null>(null);
   const [openRow, setOpenRow] = useState<Row | null>(null);
 
   useEffect(() => {
@@ -56,25 +47,13 @@ const PurchaseReportPage: React.FC = () => {
       setRows(pg.items);
       setTotal(pg.total);
       setPage(p);
-      closeDetails();
+      setOpenRow(null);
     } catch (err) {
       toast.error(invError(err, 'Could not load report'));
     }
   };
 
-  const closeDetails = () => {
-    setDetails(null);
-    setOpenRow(null);
-  };
-
-  const openDetails = async (row: Row) => {
-    try {
-      setOpenRow(row);
-      setDetails(invData<Detail[]>(await inventoryApi.purchaseDetails(row.id)) || []);
-    } catch (err) {
-      toast.error(invError(err, 'Could not load details'));
-    }
-  };
+  const openDetails = (row: Row) => setOpenRow(row);
 
   return (
     <div className="mst-page">
@@ -139,14 +118,14 @@ const PurchaseReportPage: React.FC = () => {
             <tbody>
               {rows.length === 0 && <tr><td colSpan={10} className="mst-empty">No purchase records found for the selected period.</td></tr>}
               {rows.map((row, i) => (
-                <tr key={row.id} onClick={() => openDetails(row)} style={{ cursor: 'pointer' }}>
+                <tr key={row.id} className="mst-click-row" onClick={() => openDetails(row)}>
                   <td>{page * DEFAULT_PAGE_SIZE + i + 1}</td>
                   <td>{row.invoiceNo}/{row.prno}</td>
                   <td>{row.invoiceDate}</td>
                   <td>{row.supplierName}</td>
-                  <td className="num">{Number(row.total || 0).toFixed(2)}</td>
-                  <td className="num">{Number(row.paid || 0).toFixed(2)}</td>
-                  <td className="num">{Number(row.balance || 0).toFixed(2)}</td>
+                  <td className="num">{money(row.total)}</td>
+                  <td className="num">{money(row.paid)}</td>
+                  <td className="num">{money(row.balance)}</td>
                   <td>{row.entryDate}</td>
                   <td>{row.entryTime}</td>
                   <td>{row.userName}</td>
@@ -157,66 +136,22 @@ const PurchaseReportPage: React.FC = () => {
         </div>
         <ListPagination page={page} size={DEFAULT_PAGE_SIZE} total={total} onChange={(p) => search(p)} />
       </div>
-      {details && openRow && (
-        <div className="pos-modal-back" onClick={closeDetails}>
-          <div className="pos-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="pos-modal-head">
-              <h4>Purchase details — {openRow.invoiceNo}/{openRow.prno}</h4>
-              <button className="pos-btn pos-btn-outline" type="button" onClick={closeDetails}>Close</button>
-            </div>
-            <div className="pos-row" style={{ marginBottom: 12 }}>
-              <div className="pos-fg">
-                <span className="pos-lbl">Supplier</span>
-                <input className="pos-inp" readOnly value={openRow.supplierName || ''} />
-              </div>
-              <div className="pos-fg">
-                <span className="pos-lbl">Invoice Date</span>
-                <input className="pos-inp" readOnly value={openRow.invoiceDate || ''} />
-              </div>
-              <div className="pos-fg">
-                <span className="pos-lbl">Total</span>
-                <input className="pos-inp" readOnly value={Number(openRow.total || 0).toFixed(2)} />
-              </div>
-              <div className="pos-fg">
-                <span className="pos-lbl">Paid</span>
-                <input className="pos-inp" readOnly value={Number(openRow.paid || 0).toFixed(2)} />
-              </div>
-              <div className="pos-fg">
-                <span className="pos-lbl">Balance</span>
-                <input className="pos-inp" readOnly value={Number(openRow.balance || 0).toFixed(2)} />
-              </div>
-            </div>
-            <div className="mst-table-wrap">
-              <table className="mst-table">
-                <thead>
-                  <tr>
-                    <th>Product</th>
-                    <th className="num">Qty</th>
-                    <th className="num">Free</th>
-                    <th className="num">Rate</th>
-                    <th className="num">MRP</th>
-                    <th className="num">Tax%</th>
-                    <th className="num">Net</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {details.length === 0 && <tr><td colSpan={7} className="mst-empty">No line items</td></tr>}
-                  {details.map((d) => (
-                    <tr key={d.id}>
-                      <td>{d.productName}</td>
-                      <td className="num">{d.quantity}</td>
-                      <td className="num">{d.free}</td>
-                      <td className="num">{d.rate}</td>
-                      <td className="num">{d.mrp}</td>
-                      <td className="num">{d.tax}</td>
-                      <td className="num">{d.netAmt}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+      {openRow && (
+        <PurchaseDetailModal
+          header={{
+            id: openRow.id,
+            title: `${openRow.invoiceNo}/${openRow.prno}`,
+            supplierName: openRow.supplierName,
+            invoiceDate: openRow.invoiceDate,
+            total: openRow.total,
+            paid: openRow.paid,
+            balance: openRow.balance,
+            userName: openRow.userName,
+            entryDate: openRow.entryDate,
+            entryTime: openRow.entryTime,
+          }}
+          onClose={() => setOpenRow(null)}
+        />
       )}
     </div>
   );

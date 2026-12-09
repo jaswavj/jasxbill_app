@@ -19,6 +19,7 @@ import com.billing.master.dto.StockAdjustRequest;
 import com.billing.master.dto.StockProductData;
 import com.billing.master.dto.UnitData;
 import com.billing.master.dto.UnitSaveRequest;
+import com.billing.admin.AdminService;
 import com.billing.branch.BranchScope;
 import com.billing.common.JdbcPageHelper;
 import com.billing.core.pagination.PageResult;
@@ -42,6 +43,7 @@ import java.util.List;
 public class MasterService {
 
     private final JdbcTemplate jdbcTemplate;
+    private final AdminService adminService;
 
     public HeadingData headings() {
         HeadingData data = new HeadingData();
@@ -72,6 +74,14 @@ public class MasterService {
         data.setBrands(brandsAll());
         data.setUnits(activeUnits());
         data.setProducts(productOptions());
+        try {
+            var company = adminService.company();
+            data.setIsTax(company.getIsTax() != null && company.getIsTax() == 1 ? 1 : 0);
+            data.setIsEnableCommission(company.getIsEnableCommission() != null && company.getIsEnableCommission() == 1 ? 1 : 0);
+        } catch (Exception ignored) {
+            data.setIsTax(1);
+            data.setIsEnableCommission(1);
+        }
         return data;
     }
 
@@ -336,12 +346,15 @@ public class MasterService {
 
     public List<ProductOptionData> productOptions() {
         return jdbcTemplate.query(
-                "SELECT id, NAME AS name, code FROM prod_product WHERE is_active = 1 " + BranchScope.and() + " ORDER BY NAME",
+                "SELECT id, NAME AS name, code, category_id, brand_id FROM prod_product WHERE is_active = 1 "
+                        + BranchScope.and() + " ORDER BY NAME",
                 (rs, i) -> {
                     ProductOptionData row = new ProductOptionData();
                     row.setId(rs.getLong("id"));
                     row.setName(rs.getString("name"));
                     row.setCode(rs.getString("code"));
+                    row.setCategoryId(rs.getLong("category_id"));
+                    row.setBrandId(rs.getLong("brand_id"));
                     return row;
                 }
         );

@@ -30,6 +30,7 @@ export const permIcon = (name: string) => {
   if (n.includes('purchase')) return 'fas fa-file-import';
   if (n.includes('dashboard')) return 'fas fa-chart-line';
   if (n.includes('customer')) return 'fas fa-users';
+  if (n.includes('loyalty')) return 'fas fa-gift';
   return 'fas fa-shield-alt';
 };
 

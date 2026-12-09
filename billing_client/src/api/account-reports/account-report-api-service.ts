@@ -6,10 +6,16 @@ const withPage = (base: string, page = 0, size = 25) => `${base}${base.includes(
 export class AccountReportApiService {
   private http = new HttpClientWrapper();
 
-  sales = (from: string, to: string, mode = 0, type = 0, userId = 0, taxBill = 0, page = 0, size = 25) => {
+  sales = (
+    from: string, to: string, mode = 0, type = 0, userId = 0, taxBill = 0,
+    page = 0, size = 25, categoryId = 0, brandId = 0, productId = 0,
+  ) => {
     const params = new URLSearchParams({ from, to, mode: String(mode), type: String(type) });
     if (userId) params.set('userId', String(userId));
     if (taxBill) params.set('taxBill', String(taxBill));
+    if (categoryId) params.set('categoryId', String(categoryId));
+    if (brandId) params.set('brandId', String(brandId));
+    if (productId) params.set('productId', String(productId));
     params.set('page', String(page));
     params.set('size', String(size));
     return this.http.get(`/v1/account-reports/sales?${params}`);
@@ -45,6 +51,12 @@ export class AccountReportApiService {
   commission = (from: string, to: string, customerId: number, page = 0, size = 25) =>
     this.http.get(withPage(`/v1/account-reports/commission?from=${from}&to=${to}&customerId=${customerId}`, page, size));
   commissionCustomers = () => this.http.get('/v1/account-reports/commission-customers');
+
+  loyalty = (from: string, to: string, customerId = 0) => {
+    const params = new URLSearchParams({ from, to });
+    if (customerId) params.set('customerId', String(customerId));
+    return this.http.get(`/v1/account-reports/loyalty?${params}`);
+  };
 
   gstSalesSummary = (from: string, to: string, page = 0, size = 25) =>
     this.http.get(withPage(`/v1/account-reports/gst/sales-summary?from=${from}&to=${to}`, page, size));

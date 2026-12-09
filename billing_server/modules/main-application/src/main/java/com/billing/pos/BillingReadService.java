@@ -44,6 +44,8 @@ public class BillingReadService {
         addQuotationColumn("is_commission", "TINYINT NOT NULL DEFAULT 0");
         addBillColumn("exchPoint", "DOUBLE(10,3) NOT NULL DEFAULT 0.000");
         addBillColumn("oldBalance", "DOUBLE(10,3) NOT NULL DEFAULT 0.000");
+        addBillColumn("loyalty_earned", "DOUBLE(10,3) NOT NULL DEFAULT 0.000");
+        addBillColumn("loyalty_used", "DOUBLE(10,3) NOT NULL DEFAULT 0.000");
         quotationFlagsReady = true;
     }
 
@@ -103,6 +105,10 @@ public class BillingReadService {
         data.setBillingType(billingType != null && billingType == 2 ? 2 : 1);
         Integer editablePrice = company.getIsEditablePrice();
         data.setIsEditablePrice(editablePrice != null && editablePrice == 1 ? 1 : 0);
+        data.setIsTax(company.getIsTax() != null && company.getIsTax() == 1 ? 1 : 0);
+        data.setIsEnableCommission(company.getIsEnableCommission() != null && company.getIsEnableCommission() == 1 ? 1 : 0);
+        data.setIsLoyalty(company.getIsLoyalty() != null && company.getIsLoyalty() == 1 ? 1 : 0);
+        data.setLoyaltyPercent(company.getLoyaltyPercent() == null ? 0d : company.getLoyaltyPercent());
         return data;
     }
 
@@ -469,7 +475,8 @@ public class BillingReadService {
         ensureQuotationFlags();
         List<PrintBillData> headers = jdbcTemplate.query(
                 "SELECT b.id, b.bill_display, b.cusName, b.cusPhn, b.DATE, b.TIME, b.total, b.prodDisc, b.extraDisc, " +
-                        "IFNULL(b.exchPoint, 0) AS exchPoint, b.payable, b.paid, b.balance, b.paymentMode, b.paymentType, b.is_tax_bill, " +
+                        "IFNULL(b.exchPoint, 0) AS exchPoint, IFNULL(b.loyalty_used, 0) AS loyalty_used, IFNULL(b.loyalty_earned, 0) AS loyalty_earned, " +
+                        "b.payable, b.paid, b.balance, b.paymentMode, b.paymentType, b.is_tax_bill, " +
                         "IFNULL(b.currentBalance, 0) AS bill_due, IFNULL(b.oldBalance, 0) AS old_balance, " +
                         "IFNULL(b.customerId, 0) AS customer_id, " +
                         "c.name AS cust_name, c.phone_number, c.address, c.gstin " +
@@ -491,6 +498,8 @@ public class BillingReadService {
                     data.setProductDiscount(rs.getDouble("prodDisc"));
                     data.setExtraDiscount(rs.getDouble("extraDisc"));
                     data.setExchangePointUsed(rs.getDouble("exchPoint"));
+                    data.setLoyaltyPointUsed(rs.getDouble("loyalty_used"));
+                    data.setLoyaltyEarned(rs.getDouble("loyalty_earned"));
                     data.setPayable(rs.getDouble("payable"));
                     data.setPaid(rs.getDouble("paid"));
                     data.setBalance(rs.getDouble("balance"));
@@ -917,6 +926,7 @@ public class BillingReadService {
                 "COALESCE(c.credit_limit, 0) AS credit_limit, COALESCE(c.is_gst, 0) AS is_gst, " +
                 "COALESCE(c.is_eligible_for_commission, 0) AS is_eligible_for_commission, " +
                 "COALESCE(c.exchange_point, 0) AS exchange_point, " +
+                "COALESCE(c.loyalty_point, 0) AS loyalty_point, " +
                 customerDueSelect() + " AS due_balance " +
                 "FROM customers c " + customerDueJoins() +
                 "WHERE c.is_active = 1 AND " + where + " ORDER BY c.name LIMIT 10";
@@ -933,6 +943,7 @@ public class BillingReadService {
         data.setIsGst(rs.getInt("is_gst"));
         data.setIsEligibleForCommission(rs.getInt("is_eligible_for_commission"));
         data.setExchangePoint(rs.getDouble("exchange_point"));
+        data.setLoyaltyPoint(rs.getDouble("loyalty_point"));
         data.setDueBalance(rs.getDouble("due_balance"));
         return data;
     }

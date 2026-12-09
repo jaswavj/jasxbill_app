@@ -61,6 +61,11 @@ public class AdminService {
             addIntColumn("thermal_print_type", 1);
             addIntColumn("thermal_txt_file", 0);
             addIntColumn("is_editable_price", 1);
+            addIntColumn("is_tax", 1);
+            addIntColumn("is_enable_commission", 1);
+            addIntColumn("is_loyalty", 0);
+            addTableColumn("company_details", "loyalty_percent", "DOUBLE(10,3) NOT NULL DEFAULT 0");
+            ensureLoyaltySchema();
         } catch (Exception ex) {
             org.slf4j.LoggerFactory.getLogger(AdminService.class)
                     .warn("Could not apply admin schema checks: {}", ex.getMessage());
@@ -88,6 +93,10 @@ public class AdminService {
             empty.setBarcodeWidthMm(50);
             empty.setBarcodeHeightMm(30);
             empty.setIsEditablePrice(1);
+            empty.setIsTax(1);
+            empty.setIsEnableCommission(1);
+            empty.setIsLoyalty(0);
+            empty.setLoyaltyPercent(0d);
             empty.setBranchCode("MAIN");
             return empty;
         }
@@ -119,6 +128,10 @@ public class AdminService {
         int barcodeWidthMm = clamp(request.getBarcodeWidthMm(), 20, 210, 50);
         int barcodeHeightMm = clamp(request.getBarcodeHeightMm(), 15, 150, 30);
         int isEditablePrice = normalizeFlag(request.getIsEditablePrice());
+        int isTax = flagOrDefault(request.getIsTax(), 1);
+        int isEnableCommission = flagOrDefault(request.getIsEnableCommission(), 1);
+        int isLoyalty = flagOrDefault(request.getIsLoyalty(), 0);
+        double loyaltyPercent = clampDouble(request.getLoyaltyPercent(), 0, 100, 0);
         String branchCode = normalizeBranchCode(request.getBranchCode());
         Long id = currentBranchId();
         if (id == null) {
@@ -127,13 +140,13 @@ public class AdminService {
         ensureUniqueBranchCode(branchCode, id);
         if (id != null) {
             jdbcTemplate.update(
-                    "UPDATE company_details SET shop_name=?, address=?, gstin=?, print_type=?, thermal_print_type=?, thermal_txt_file=?, billing_type=?, printer_name=?, bank_details=?, barcode_printer=?, barcode_per_row=?, barcode_width_mm=?, barcode_height_mm=?, is_editable_price=?, branch_code=? WHERE id=?",
-                    shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, branchCode, id
+                    "UPDATE company_details SET shop_name=?, address=?, gstin=?, print_type=?, thermal_print_type=?, thermal_txt_file=?, billing_type=?, printer_name=?, bank_details=?, barcode_printer=?, barcode_per_row=?, barcode_width_mm=?, barcode_height_mm=?, is_editable_price=?, is_tax=?, is_enable_commission=?, is_loyalty=?, loyalty_percent=?, branch_code=? WHERE id=?",
+                    shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, isTax, isEnableCommission, isLoyalty, loyaltyPercent, branchCode, id
             );
         } else {
             jdbcTemplate.update(
-                    "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, branch_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, branchCode
+                    "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, is_tax, is_enable_commission, is_loyalty, loyalty_percent, branch_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, isTax, isEnableCommission, isLoyalty, loyaltyPercent, branchCode
             );
         }
     }
@@ -164,10 +177,14 @@ public class AdminService {
         int barcodeWidthMm = clamp(request.getBarcodeWidthMm() == null ? current.getBarcodeWidthMm() : request.getBarcodeWidthMm(), 20, 210, 50);
         int barcodeHeightMm = clamp(request.getBarcodeHeightMm() == null ? current.getBarcodeHeightMm() : request.getBarcodeHeightMm(), 15, 150, 30);
         int isEditablePrice = normalizeFlag(request.getIsEditablePrice() == null ? current.getIsEditablePrice() : request.getIsEditablePrice());
+        int isTax = flagOrDefault(request.getIsTax() == null ? current.getIsTax() : request.getIsTax(), 1);
+        int isEnableCommission = flagOrDefault(request.getIsEnableCommission() == null ? current.getIsEnableCommission() : request.getIsEnableCommission(), 1);
+        int isLoyalty = flagOrDefault(request.getIsLoyalty() == null ? current.getIsLoyalty() : request.getIsLoyalty(), 0);
+        double loyaltyPercent = clampDouble(request.getLoyaltyPercent() == null ? current.getLoyaltyPercent() : request.getLoyaltyPercent(), 0, 100, 0);
         KeyHolder keys = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
             PreparedStatement ps = con.prepareStatement(
-                    "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, branch_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, is_tax, is_enable_commission, is_loyalty, loyalty_percent, branch_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, shopName);
@@ -184,7 +201,11 @@ public class AdminService {
             ps.setInt(12, barcodeWidthMm);
             ps.setInt(13, barcodeHeightMm);
             ps.setInt(14, isEditablePrice);
-            ps.setString(15, branchCode);
+            ps.setInt(15, isTax);
+            ps.setInt(16, isEnableCommission);
+            ps.setInt(17, isLoyalty);
+            ps.setDouble(18, loyaltyPercent);
+            ps.setString(19, branchCode);
             return ps;
         }, keys);
         Number key = keys.getKey();
@@ -960,19 +981,68 @@ public class AdminService {
         return value != null && value == 1 ? 1 : 0;
     }
 
+    private int flagOrDefault(Integer value, int whenNull) {
+        if (value == null) {
+            return whenNull;
+        }
+        return value == 1 ? 1 : 0;
+    }
+
     private void addIntColumn(String name, int def) {
+        addTableColumn("company_details", name, "int NOT NULL DEFAULT " + def);
+    }
+
+    private void addTableColumn(String table, String name, String definition) {
         try {
             Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'company_details' AND COLUMN_NAME = ?",
+                    "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
                     Integer.class,
+                    table,
                     name
             );
             if (count == null || count == 0) {
-                jdbcTemplate.execute("ALTER TABLE company_details ADD COLUMN " + name + " int NOT NULL DEFAULT " + def);
+                jdbcTemplate.execute("ALTER TABLE " + table + " ADD COLUMN " + name + " " + definition);
             }
         } catch (Exception ignored) {
             // existing databases keep defaults until the column can be added
         }
+    }
+
+    private void ensureLoyaltySchema() {
+        addTableColumn("customers", "loyalty_point", "DOUBLE(10,3) NOT NULL DEFAULT 0");
+        addTableColumn("prod_bill", "loyalty_earned", "DOUBLE(10,3) NOT NULL DEFAULT 0");
+        addTableColumn("prod_bill", "loyalty_used", "DOUBLE(10,3) NOT NULL DEFAULT 0");
+        try {
+            Integer n = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'customers_loyalty_point'",
+                    Integer.class
+            );
+            if (n == null || n == 0) {
+                jdbcTemplate.execute(
+                        "CREATE TABLE customers_loyalty_point ("
+                                + "id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, "
+                                + "customer_id INT NOT NULL, "
+                                + "bill_id INT NULL, "
+                                + "old_point DOUBLE(10,3) NOT NULL DEFAULT 0, "
+                                + "points DOUBLE(10,3) NOT NULL DEFAULT 0, "
+                                + "total_point DOUBLE(10,3) NOT NULL DEFAULT 0, "
+                                + "uid INT NULL, "
+                                + "date_time DATETIME NULL, "
+                                + "notes TEXT, "
+                                + "branch_id INT NULL"
+                                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+                );
+            }
+        } catch (Exception ignored) {
+            // shops without CREATE still bill without loyalty ledger
+        }
+    }
+
+    private double clampDouble(Double value, double min, double max, double fallback) {
+        double n = value == null || Double.isNaN(value) ? fallback : value;
+        if (n < min) return min;
+        if (n > max) return max;
+        return n;
     }
 
     private int clamp(Integer value, int min, int max, int fallback) {
@@ -1131,7 +1201,9 @@ public class AdminService {
                 "IFNULL(billing_type, 1) AS billing_type, printer_name, bank_details, barcode_printer, " +
                 "IFNULL(barcode_per_row, 1) AS barcode_per_row, IFNULL(barcode_width_mm, 50) AS barcode_width_mm, " +
                 "IFNULL(barcode_height_mm, 30) AS barcode_height_mm, " +
-                "IFNULL(is_editable_price, 1) AS is_editable_price FROM company_details";
+                "IFNULL(is_editable_price, 1) AS is_editable_price, " +
+                "IFNULL(is_tax, 1) AS is_tax, IFNULL(is_enable_commission, 1) AS is_enable_commission, " +
+                "IFNULL(is_loyalty, 0) AS is_loyalty, IFNULL(loyalty_percent, 0) AS loyalty_percent FROM company_details";
     }
 
     private CompanyDetailsData mapCompany(ResultSet rs) throws SQLException {
@@ -1152,6 +1224,10 @@ public class AdminService {
         data.setBarcodeWidthMm(clamp(rs.getInt("barcode_width_mm"), 20, 210, 50));
         data.setBarcodeHeightMm(clamp(rs.getInt("barcode_height_mm"), 15, 150, 30));
         data.setIsEditablePrice(normalizeFlag(rs.getInt("is_editable_price")));
+        data.setIsTax(flagOrDefault(rs.getInt("is_tax"), 1));
+        data.setIsEnableCommission(flagOrDefault(rs.getInt("is_enable_commission"), 1));
+        data.setIsLoyalty(flagOrDefault(rs.getInt("is_loyalty"), 0));
+        data.setLoyaltyPercent(rs.getDouble("loyalty_percent"));
         return data;
     }
 

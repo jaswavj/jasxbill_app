@@ -16,9 +16,10 @@ export const MENU_MODULE = {
   stockReports: 3,
   users: 4,
   inventory: 5,
-  accountReports: 6,
+  salesReports: 6,
   admin: 7,
   statistics: 8,
+  gstReports: 9,
   credit: 10,
   orderList: 11,
   expense: 12,
@@ -50,13 +51,11 @@ export const MENU_SUB = {
   productTransaction: 123,
   stockAdjustment: 124,
   sales: 125,
-  salesByCategory: 126,
-  salesByDepartment: 127,
-  salesByItem: 128,
   salesByCustomer: 129,
   salesByAttender: 130,
   dayBook: 131,
   commission: 132,
+  loyalty: 155,
   gstr1: 133,
   gstSalesSummary: 134,
   gstBillWise: 135,
@@ -81,6 +80,15 @@ export const MENU_SUB = {
   expenseReport: 154,
 } as const;
 
+/** Create User, Module Permission, Special Permission — only user id 1. */
+export const ROOT_USER_ID = 1;
+export const ROOT_ONLY_MODULES = new Set<number>([
+  MENU_MODULE.users,
+  MENU_SUB.createUser,
+  MENU_SUB.modulePermission,
+  MENU_SUB.specialPermission,
+]);
+
 const leafIds = (item: MenuItemConfig): number[] => {
   if (item.submenus && item.submenus.length > 0) {
     return item.submenus.flatMap(leafIds);
@@ -102,11 +110,17 @@ export const expandModuleIds = (moduleIds: number[] | undefined): Set<number> =>
       allowed.add(group.moduleId);
     }
   }
+  if (allowed.has(MENU_SUB.sales) || allowed.has(MENU_MODULE.salesReports)) {
+    allowed.add(MENU_SUB.loyalty);
+  }
   return allowed;
 };
 
-export const filterMenuByModules = (items: MenuItemConfig[], moduleIds: number[]): MenuItemConfig[] => {
+export const filterMenuByModules = (items: MenuItemConfig[], moduleIds: number[], userId = 0): MenuItemConfig[] => {
   const allowed = expandModuleIds(moduleIds);
+  if (Number(userId) !== ROOT_USER_ID) {
+    ROOT_ONLY_MODULES.forEach((id) => allowed.delete(id));
+  }
   const filter = (list: MenuItemConfig[]): MenuItemConfig[] =>
     list
       .map((item) => {
@@ -166,12 +180,9 @@ export const billingMenuConfig: MenuItemConfig[] = [
     icon: 'fas fa-box',
     moduleId: MENU_MODULE.master,
     submenus: [
-      { id: 'category', name: 'Category', url: routerPathNames.master.category, icon: 'fas fa-layer-group', moduleId: MENU_SUB.category },
-      { id: 'brands', name: 'Brands', url: routerPathNames.master.brands, icon: 'fas fa-tags', moduleId: MENU_SUB.brands },
       { id: 'product', name: 'Product', url: routerPathNames.master.product, icon: 'fas fa-cube', moduleId: MENU_SUB.product },
       { id: 'config-material', name: 'Config Product Material', url: routerPathNames.master.configMaterial, icon: 'fas fa-cogs', moduleId: MENU_SUB.configMaterial },
       { id: 'product-master', name: 'Product Master', url: routerPathNames.master.productMaster, icon: 'fas fa-boxes', moduleId: MENU_SUB.productMaster },
-      { id: 'stock', name: 'Stock Management', url: routerPathNames.master.stock, icon: 'fas fa-warehouse', moduleId: MENU_SUB.stock },
       { id: 'customers', name: 'Customers', url: routerPathNames.master.customers, icon: 'fas fa-users', moduleId: MENU_SUB.customers },
       { id: 'cafe-tables', name: 'Cafe Tables', url: routerPathNames.master.cafeTables, icon: 'fas fa-chair', moduleId: MENU_SUB.cafeTables },
       { id: 'units', name: 'Units', url: routerPathNames.master.units, icon: 'fas fa-balance-scale', moduleId: MENU_SUB.units },
@@ -185,6 +196,7 @@ export const billingMenuConfig: MenuItemConfig[] = [
     moduleId: MENU_MODULE.inventory,
     submenus: [
       { id: 'supplier', name: 'Supplier', url: routerPathNames.inventory.supplier, icon: 'fas fa-truck', moduleId: MENU_SUB.supplier },
+      { id: 'stock', name: 'Stock Management', url: routerPathNames.inventory.stock, icon: 'fas fa-warehouse', moduleId: MENU_SUB.stock },
       { id: 'purchase', name: 'Purchase Entry', url: routerPathNames.inventory.purchase, icon: 'fas fa-file-import', moduleId: MENU_SUB.purchase },
       { id: 'purchase-return', name: 'Purchase Return', url: routerPathNames.inventory.purchaseReturn, icon: 'fas fa-undo', moduleId: MENU_SUB.purchaseReturn },
       { id: 'purchase-report', name: 'Purchase Report', url: routerPathNames.inventory.purchaseReport, icon: 'fas fa-chart-bar', moduleId: MENU_SUB.purchaseReport },
@@ -217,40 +229,32 @@ export const billingMenuConfig: MenuItemConfig[] = [
     ],
   },
   {
-    id: 'account-reports',
-    name: 'Account Reports',
-    icon: 'fas fa-file-alt',
-    moduleId: MENU_MODULE.accountReports,
+    id: 'sales-reports',
+    name: 'Sales Reports',
+    icon: 'fas fa-money-bill-wave',
+    moduleId: MENU_MODULE.salesReports,
     submenus: [
-      {
-        id: 'sales-reports',
-        name: 'Sales Reports',
-        icon: 'fas fa-money-bill-wave',
-        submenus: [
-          { id: 'sales', name: 'Sales Report', url: routerPathNames.accountReports.sales, icon: 'fas fa-file-invoice', moduleId: MENU_SUB.sales },
-          { id: 'sales-by-category', name: 'Sales by Category', url: routerPathNames.accountReports.salesByCategory, icon: 'fas fa-layer-group', moduleId: MENU_SUB.salesByCategory },
-          { id: 'sales-by-department', name: 'Sales by Department', url: routerPathNames.accountReports.salesByDepartment, icon: 'fas fa-sitemap', moduleId: MENU_SUB.salesByDepartment },
-          { id: 'sales-by-item', name: 'Sales by Product', url: routerPathNames.accountReports.salesByItem, icon: 'fas fa-cube', moduleId: MENU_SUB.salesByItem },
-          { id: 'sales-by-customer', name: 'Sales by Customer', url: routerPathNames.accountReports.salesByCustomer, icon: 'fas fa-user', moduleId: MENU_SUB.salesByCustomer },
-          { id: 'sales-by-attender', name: 'Sales by Attender', url: routerPathNames.accountReports.salesByAttender, icon: 'fas fa-user-tie', moduleId: MENU_SUB.salesByAttender },
-          { id: 'day-book', name: 'Day Book', url: routerPathNames.accountReports.dayBook, icon: 'fas fa-book', moduleId: MENU_SUB.dayBook },
-          { id: 'commission', name: 'Commission Report', url: routerPathNames.accountReports.commission, icon: 'fas fa-percent', moduleId: MENU_SUB.commission },
-        ],
-      },
-      {
-        id: 'gst-reports',
-        name: 'GST Reports',
-        icon: 'fas fa-calculator',
-        submenus: [
-          { id: 'gstr1', name: 'GSTR-1', url: routerPathNames.accountReports.gstr1, icon: 'fas fa-file-alt', moduleId: MENU_SUB.gstr1 },
-          { id: 'gst-sales-summary', name: 'Sales Summary', url: routerPathNames.accountReports.gstSalesSummary, icon: 'fas fa-file-invoice', moduleId: MENU_SUB.gstSalesSummary },
-          { id: 'gst-bill-wise', name: 'Bill Wise Sales GST', url: routerPathNames.accountReports.gstBillWise, icon: 'fas fa-receipt', moduleId: MENU_SUB.gstBillWise },
-          { id: 'gst-item-wise', name: 'Item Wise Sales GST', url: routerPathNames.accountReports.gstItemWise, icon: 'fas fa-list', moduleId: MENU_SUB.gstItemWise },
-          { id: 'gst-hsn', name: 'HSN Sales GST', url: routerPathNames.accountReports.gstHsn, icon: 'fas fa-barcode', moduleId: MENU_SUB.gstHsn },
-          { id: 'gst-purchase', name: 'Purchase GST', url: routerPathNames.accountReports.gstPurchase, icon: 'fas fa-file-import', moduleId: MENU_SUB.gstPurchase },
-          { id: 'gst-purchase-summary', name: 'Purchase GST Summary', url: routerPathNames.accountReports.gstPurchaseSummary, icon: 'fas fa-chart-pie', moduleId: MENU_SUB.gstPurchaseSummary },
-        ],
-      },
+      { id: 'sales', name: 'Sales Report', url: routerPathNames.accountReports.sales, icon: 'fas fa-file-invoice', moduleId: MENU_SUB.sales },
+      { id: 'sales-by-customer', name: 'Sales by Customer', url: routerPathNames.accountReports.salesByCustomer, icon: 'fas fa-user', moduleId: MENU_SUB.salesByCustomer },
+      { id: 'sales-by-attender', name: 'Sales by Attender', url: routerPathNames.accountReports.salesByAttender, icon: 'fas fa-user-tie', moduleId: MENU_SUB.salesByAttender },
+      { id: 'day-book', name: 'Day Book', url: routerPathNames.accountReports.dayBook, icon: 'fas fa-book', moduleId: MENU_SUB.dayBook },
+      { id: 'commission', name: 'Commission Report', url: routerPathNames.accountReports.commission, icon: 'fas fa-percent', moduleId: MENU_SUB.commission },
+      { id: 'loyalty', name: 'Loyalty Point Report', url: routerPathNames.accountReports.loyalty, icon: 'fas fa-gift', moduleId: MENU_SUB.loyalty },
+    ],
+  },
+  {
+    id: 'gst-reports',
+    name: 'GST Reports',
+    icon: 'fas fa-calculator',
+    moduleId: MENU_MODULE.gstReports,
+    submenus: [
+      { id: 'gstr1', name: 'GSTR-1', url: routerPathNames.accountReports.gstr1, icon: 'fas fa-file-alt', moduleId: MENU_SUB.gstr1 },
+      { id: 'gst-sales-summary', name: 'Sales Summary', url: routerPathNames.accountReports.gstSalesSummary, icon: 'fas fa-file-invoice', moduleId: MENU_SUB.gstSalesSummary },
+      { id: 'gst-bill-wise', name: 'Bill Wise Sales GST', url: routerPathNames.accountReports.gstBillWise, icon: 'fas fa-receipt', moduleId: MENU_SUB.gstBillWise },
+      { id: 'gst-item-wise', name: 'Item Wise Sales GST', url: routerPathNames.accountReports.gstItemWise, icon: 'fas fa-list', moduleId: MENU_SUB.gstItemWise },
+      { id: 'gst-hsn', name: 'HSN Sales GST', url: routerPathNames.accountReports.gstHsn, icon: 'fas fa-barcode', moduleId: MENU_SUB.gstHsn },
+      { id: 'gst-purchase', name: 'Purchase GST', url: routerPathNames.accountReports.gstPurchase, icon: 'fas fa-file-import', moduleId: MENU_SUB.gstPurchase },
+      { id: 'gst-purchase-summary', name: 'Purchase GST Summary', url: routerPathNames.accountReports.gstPurchaseSummary, icon: 'fas fa-chart-pie', moduleId: MENU_SUB.gstPurchaseSummary },
     ],
   },
   {

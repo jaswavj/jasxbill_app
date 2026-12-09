@@ -15,6 +15,7 @@ export const routerPathNames = {
     barCode: '/app/master/barcode',
   },
   inventory: {
+    stock: '/app/inventory/stock',
     supplier: '/app/inventory/supplier',
     purchase: '/app/inventory/purchase',
     purchaseReturn: '/app/inventory/purchase-return',
@@ -45,6 +46,7 @@ export const routerPathNames = {
     dayAccount: '/app/account-reports/day-account',
     dayBook: '/app/account-reports/day-book',
     commission: '/app/account-reports/commission',
+    loyalty: '/app/account-reports/loyalty',
     gstSalesSummary: '/app/account-reports/gst-sales-summary',
     gstBillWise: '/app/account-reports/gst-bill-wise',
     gstItemWise: '/app/account-reports/gst-item-wise',

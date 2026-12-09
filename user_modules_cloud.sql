@@ -15,18 +15,17 @@ INSERT INTO user_modules (id, module_name, is_group, group_id, is_active) VALUES
 (3,'Stock Reports',1,0,1),
 (4,'User management',1,0,1),
 (5,'Inventory',1,0,1),
-(6,'Account Report',1,0,1),
+(6,'Sales Reports',1,0,1),
 (7,'Admin',1,0,1),
 (8,'Statistics',1,0,1),
+(9,'GST Reports',1,0,1),
 (10,'Credit Management',1,0,1),
 (11,'Order list',1,0,1),
 (12,'Expense',1,0,1),
-(101,'Category',0,2,1),
-(102,'Brands',0,2,1),
 (103,'Product',0,2,1),
 (104,'Config Product Material',0,2,1),
 (105,'Product Master',0,2,1),
-(106,'Stock Management',0,2,1),
+(106,'Stock Management',0,5,1),
 (107,'Customers',0,2,1),
 (108,'Cafe Tables',0,2,1),
 (109,'Units',0,2,1),
@@ -46,20 +45,18 @@ INSERT INTO user_modules (id, module_name, is_group, group_id, is_active) VALUES
 (123,'Product Transaction',0,3,1),
 (124,'Stock Adjustment',0,3,1),
 (125,'Sales Report',0,6,1),
-(126,'Sales by Category',0,6,1),
-(127,'Sales by Department',0,6,1),
-(128,'Sales by Product',0,6,1),
 (129,'Sales by Customer',0,6,1),
 (130,'Sales by Attender',0,6,1),
 (131,'Day Book',0,6,1),
 (132,'Commission Report',0,6,1),
-(133,'GSTR-1',0,6,1),
-(134,'Sales Summary',0,6,1),
-(135,'Bill Wise Sales GST',0,6,1),
-(136,'Item Wise Sales GST',0,6,1),
-(137,'HSN Sales GST',0,6,1),
-(138,'Purchase GST',0,6,1),
-(139,'Purchase GST Summary',0,6,1),
+(155,'Loyalty Point Report',0,6,1),
+(133,'GSTR-1',0,9,1),
+(134,'Sales Summary',0,9,1),
+(135,'Bill Wise Sales GST',0,9,1),
+(136,'Item Wise Sales GST',0,9,1),
+(137,'HSN Sales GST',0,9,1),
+(138,'Purchase GST',0,9,1),
+(139,'Purchase GST Summary',0,9,1),
 (140,'Customers Balance',0,10,1),
 (141,'Supplier Payment',0,10,1),
 (142,'Create User',0,4,1),
@@ -81,6 +78,27 @@ ON DUPLICATE KEY UPDATE
   group_id = VALUES(group_id);
   /* is_active is left as-is so client hide flags are kept */
 
+INSERT INTO user_permission (uid, module_id, date, time)
+SELECT DISTINCT p.uid, 103, CURDATE(), CURTIME()
+FROM user_permission p
+WHERE p.module_id IN (101, 102)
+AND NOT EXISTS (SELECT 1 FROM user_permission x WHERE x.uid = p.uid AND x.module_id = 103);
+
+INSERT INTO user_permission (uid, module_id, date, time)
+SELECT DISTINCT p.uid, 155, CURDATE(), CURTIME()
+FROM user_permission p
+WHERE p.module_id = 125
+AND NOT EXISTS (SELECT 1 FROM user_permission x WHERE x.uid = p.uid AND x.module_id = 155);
+
+INSERT INTO user_permission (uid, module_id, date, time)
+SELECT DISTINCT p.uid, 9, CURDATE(), CURTIME()
+FROM user_permission p
+WHERE p.module_id = 6
+AND NOT EXISTS (SELECT 1 FROM user_permission x WHERE x.uid = p.uid AND x.module_id = 9);
+
+UPDATE user_modules SET is_active = 0 WHERE id IN (101, 102, 126, 127, 128);
+DELETE FROM user_permission WHERE module_id IN (101, 102, 126, 127, 128);
+
 /* ============================================================
    Hide menus for this client (examples — uncomment what you need)
    Group is_active=0 hides the whole main menu + all its screens.
@@ -91,9 +109,10 @@ ON DUPLICATE KEY UPDATE
 -- UPDATE user_modules SET is_active = 0 WHERE id = 3;   -- Stock Reports (whole)
 -- UPDATE user_modules SET is_active = 0 WHERE id = 4;   -- User management (whole)
 -- UPDATE user_modules SET is_active = 0 WHERE id = 5;   -- Inventory (whole)
--- UPDATE user_modules SET is_active = 0 WHERE id = 6;   -- Account Report (whole)
+-- UPDATE user_modules SET is_active = 0 WHERE id = 6;   -- Sales Reports (whole)
 -- UPDATE user_modules SET is_active = 0 WHERE id = 7;   -- Admin (whole)
 -- UPDATE user_modules SET is_active = 0 WHERE id = 8;   -- Statistics (whole)
+-- UPDATE user_modules SET is_active = 0 WHERE id = 9;   -- GST Reports (whole)
 -- UPDATE user_modules SET is_active = 0 WHERE id = 10;  -- Credit Management (whole)
 -- UPDATE user_modules SET is_active = 0 WHERE id = 11;  -- Order list (whole)
 -- UPDATE user_modules SET is_active = 0 WHERE id = 12;  -- Expense (whole)

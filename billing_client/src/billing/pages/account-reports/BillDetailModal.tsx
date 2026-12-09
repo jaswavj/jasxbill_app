@@ -3,7 +3,6 @@ import { toast } from 'react-toastify';
 import { billingApi } from '../../../api/billing/billing-api-service';
 import '../BillingPage.css';
 import '../master/Master.css';
-import { n2 } from './reportHelpers';
 
 type Line = {
   code?: string; name: string; categoryName?: string; hsn?: string; unitName?: string;
@@ -15,20 +14,45 @@ type Bill = {
   billDisplay: string; customerName?: string; customerPhone?: string; customerAddress?: string; customerGstin?: string;
   date: string; time: string; priceTotal: number; productDiscount: number; extraDiscount: number;
   exchangePointUsed?: number;
+  loyaltyPointUsed?: number;
+  loyaltyEarned?: number;
   payable: number; paid: number; balance: number; cashPaid?: number; bankPaid?: number;
   exchanged?: boolean; returned?: boolean;
   items: Line[]; payments: Pay[];
 };
+
+const money = (v?: number) =>
+  Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = (v?: number) => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+const nz = (v?: number) => Number(v || 0) > 0.001;
 
 const lineStatus = (v?: number) => (v === 1 ? 'Exchanged' : v === 2 ? 'Returned' : 'Sale');
 const billStatus = (bill: Bill) => {
   if (bill.exchanged && bill.returned) return 'Exchanged / Returned';
   if (bill.exchanged) return 'Exchanged';
   if (bill.returned) return 'Returned';
-  return 'No Exchange';
+  return '';
 };
 
 type Props = { billNo: string; onClose: () => void };
+
+const Meta: React.FC<{ label: string; value?: string | null; wide?: boolean }> = ({ label, value, wide }) => {
+  const text = (value || '').trim();
+  if (!text || text === '-') return null;
+  return (
+    <div className={`bdm-meta-item${wide ? ' wide' : ''}`}>
+      <span>{label}</span>
+      <strong>{text}</strong>
+    </div>
+  );
+};
+
+const SumRow: React.FC<{ label: string; value?: number; tone?: 'pay' | 'due' | 'ok' | 'mute' }> = ({ label, value, tone }) => (
+  <div className={`bdm-sum-row${tone ? ` ${tone}` : ''}`}>
+    <span>{label}</span>
+    <strong>₹ {money(value)}</strong>
+  </div>
+);
 
 const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
   const [bill, setBill] = useState<Bill | null>(null);
@@ -50,87 +74,129 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
     return () => { live = false; };
   }, [billNo]);
 
+  const status = bill ? billStatus(bill) : '';
+  const due = Number(bill?.balance || 0) > 0.001;
+  const items = bill?.items || [];
+  const showGst = items.some((line) => nz(line.gst));
+  const showDisc = items.some((line) => nz(line.discount));
+
   return (
     <div className="pos-modal-back" onClick={onClose}>
-      <div className="pos-modal" style={{ width: 'min(960px, 100%)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="pos-modal-head">
-          <h4>Bill details — {bill?.billDisplay || billNo}</h4>
-          <button className="pos-btn pos-btn-outline" type="button" onClick={onClose}>Close</button>
+      <div className="pos-modal bdm" onClick={(e) => e.stopPropagation()}>
+        <div className="bdm-head">
+          <div>
+            <div className="bdm-kicker">Bill details</div>
+            <h4 className="bdm-no">{bill?.billDisplay || billNo}</h4>
+            <div className="bdm-sub">
+              {bill ? `${bill.date || ''} ${bill.time || ''}`.trim() : 'Loading…'}
+            </div>
+          </div>
+          <div className="bdm-head-acts">
+            {status ? <span className="bdm-chip warn">{status}</span> : null}
+            {bill && due ? <span className="bdm-chip due">Due ₹ {money(bill.balance)}</span> : null}
+            {bill && !due ? <span className="bdm-chip ok">Paid</span> : null}
+            <button className="mst-btn mst-btn-outline" type="button" onClick={onClose}>Close</button>
+          </div>
         </div>
+
         {!bill ? (
-          <div className="mst-empty">Loading bill…</div>
+          <div className="bdm-body"><div className="mst-empty">Loading bill…</div></div>
         ) : (
-          <>
-            <div className="mst-form" style={{ marginBottom: 12 }}>
-              <div className="mst-fg"><label>Customer</label><input className="mst-inp" readOnly value={bill.customerName || '-'} /></div>
-              <div className="mst-fg"><label>Phone</label><input className="mst-inp" readOnly value={bill.customerPhone || '-'} /></div>
-              <div className="mst-fg"><label>Date</label><input className="mst-inp" readOnly value={`${bill.date || ''} ${bill.time || ''}`.trim()} /></div>
-              <div className="mst-fg"><label>GSTIN</label><input className="mst-inp" readOnly value={bill.customerGstin || '-'} /></div>
-              <div className="mst-fg"><label>Exchange</label><input className="mst-inp" readOnly value={billStatus(bill)} /></div>
-              {bill.customerAddress ? (
-                <div className="mst-fg span-2"><label>Address</label><input className="mst-inp" readOnly value={bill.customerAddress} /></div>
-              ) : null}
+          <div className="bdm-body">
+            <div className="bdm-meta">
+              <Meta label="Customer" value={bill.customerName || 'Walk-in'} />
+              <Meta label="Phone" value={bill.customerPhone} />
+              <Meta label="GSTIN" value={bill.customerGstin} />
+              <Meta label="Address" value={bill.customerAddress} wide />
             </div>
-            <div className="mst-table-wrap" style={{ maxHeight: '36vh' }}>
-              <table className="mst-table">
-                <thead>
-                  <tr>
-                    <th>#</th><th>Product</th><th>HSN</th><th>Unit</th><th>Status</th>
-                    <th className="num">Qty</th><th className="num">Price</th><th className="num">Disc</th>
-                    <th className="num">GST%</th><th className="num">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(bill.items || []).length === 0 && <tr><td colSpan={10} className="mst-empty">No line items.</td></tr>}
-                  {(bill.items || []).map((line, i) => (
-                    <tr key={`${line.name}-${i}`}>
-                      <td>{i + 1}</td>
-                      <td>{line.name}{line.code ? <div className="mst-note">{line.code}</div> : null}</td>
-                      <td>{line.hsn || '-'}</td>
-                      <td>{line.unitName || '-'}</td>
-                      <td>{lineStatus(line.isExchanged)}</td>
-                      <td className="num">{n2(line.qty)}</td>
-                      <td className="num">{n2(line.price)}</td>
-                      <td className="num">{n2(line.discount)}</td>
-                      <td className="num">{n2(line.gst)}</td>
-                      <td className="num">{n2(line.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mst-form" style={{ marginTop: 12, gridTemplateColumns: '1fr 1fr 1fr' }}>
-              <div className="mst-fg"><label>Total</label><input className="mst-inp" readOnly value={n2(bill.priceTotal)} /></div>
-              <div className="mst-fg"><label>Product Disc</label><input className="mst-inp" readOnly value={n2(bill.productDiscount)} /></div>
-              <div className="mst-fg"><label>Extra Disc</label><input className="mst-inp" readOnly value={n2(bill.extraDiscount)} /></div>
-              <div className="mst-fg"><label>Exch. Point</label><input className="mst-inp" readOnly value={n2(bill.exchangePointUsed)} /></div>
-              <div className="mst-fg"><label>Payable</label><input className="mst-inp" readOnly value={n2(bill.payable)} /></div>
-              <div className="mst-fg"><label>Paid</label><input className="mst-inp" readOnly value={n2(bill.paid)} /></div>
-              <div className="mst-fg"><label>Balance</label><input className="mst-inp" readOnly value={n2(bill.balance)} /></div>
-              <div className="mst-fg"><label>Cash</label><input className="mst-inp" readOnly value={n2(bill.cashPaid)} /></div>
-              <div className="mst-fg"><label>Bank</label><input className="mst-inp" readOnly value={n2(bill.bankPaid)} /></div>
-            </div>
-            {(bill.payments || []).length > 0 && (
-              <div className="mst-table-wrap" style={{ maxHeight: '22vh', marginTop: 12 }}>
-                <table className="mst-table">
+
+            <div className="bdm-items">
+              <div className="bdm-sec-h">Items · {items.length}</div>
+              <div className="mst-table-wrap bdm-table-wrap">
+                <table className="mst-table bdm-table">
                   <thead>
-                    <tr><th>Date</th><th>Mode</th><th>Method</th><th className="num">Paid</th><th className="num">Balance</th></tr>
+                    <tr>
+                      <th className="bdm-col-i">#</th>
+                      <th>Product</th>
+                      <th className="num">Qty</th>
+                      <th className="num">Price</th>
+                      {showDisc && <th className="num">Disc</th>}
+                      {showGst && <th className="num">GST%</th>}
+                      <th className="num">Total</th>
+                    </tr>
                   </thead>
                   <tbody>
-                    {bill.payments.map((p, i) => (
-                      <tr key={`${p.date}-${i}`}>
-                        <td>{p.date}</td>
-                        <td>{p.mode}</td>
-                        <td>{p.method}</td>
-                        <td className="num">{n2(p.paid)}</td>
-                        <td className="num">{n2(p.balance)}</td>
+                    {items.length === 0 && <tr><td colSpan={7} className="mst-empty">No line items.</td></tr>}
+                    {items.map((line, i) => (
+                      <tr key={`${line.name}-${i}`}>
+                        <td className="bdm-col-i">{i + 1}</td>
+                        <td>
+                          <div className="bdm-prod">{line.name}</div>
+                          <div className="bdm-prod-meta">
+                            {[line.code, line.hsn ? `HSN ${line.hsn}` : '', line.unitName, lineStatus(line.isExchanged) !== 'Sale' ? lineStatus(line.isExchanged) : '']
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        </td>
+                        <td className="num">{qty(line.qty)}</td>
+                        <td className="num">{money(line.price)}</td>
+                        {showDisc && <td className="num">{money(line.discount)}</td>}
+                        {showGst && <td className="num">{money(line.gst)}</td>}
+                        <td className="num bdm-line-total">{money(line.total)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            <aside className="bdm-sum">
+              <div className="bdm-sec-h">Summary</div>
+              <SumRow label="Item total" value={bill.priceTotal} />
+              {nz(bill.productDiscount) && <SumRow label="Product disc" value={bill.productDiscount} tone="mute" />}
+              {nz(bill.extraDiscount) && <SumRow label="Bill disc" value={bill.extraDiscount} tone="mute" />}
+              {nz(bill.exchangePointUsed) && <SumRow label="Exchange" value={bill.exchangePointUsed} tone="mute" />}
+              {nz(bill.loyaltyPointUsed) && <SumRow label="Loyalty used" value={bill.loyaltyPointUsed} tone="mute" />}
+              {nz(bill.loyaltyEarned) && (
+                <div className="bdm-sum-row mute">
+                  <span>Loyalty earned</span>
+                  <strong>+ ₹ {money(bill.loyaltyEarned)}</strong>
+                </div>
+              )}
+              <SumRow label="Payable" value={bill.payable} tone="pay" />
+              <SumRow label="Paid" value={bill.paid} tone="ok" />
+              {nz(bill.cashPaid) && <SumRow label="Cash" value={bill.cashPaid} />}
+              {nz(bill.bankPaid) && <SumRow label="Bank" value={bill.bankPaid} />}
+              <SumRow label="Balance" value={bill.balance} tone={due ? 'due' : 'ok'} />
+            </aside>
+
+            {(bill.payments || []).length > 0 && (
+              <div className="bdm-pays">
+                <div className="bdm-sec-h">Payments</div>
+                <div className="mst-table-wrap">
+                  <table className="mst-table bdm-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th><th>Mode</th><th>Method</th>
+                        <th className="num">Paid</th><th className="num">Balance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bill.payments.map((p, i) => (
+                        <tr key={`${p.date}-${i}`}>
+                          <td>{p.date}</td>
+                          <td>{p.mode}</td>
+                          <td>{p.method}</td>
+                          <td className="num">{money(p.paid)}</td>
+                          <td className="num">{money(p.balance)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>

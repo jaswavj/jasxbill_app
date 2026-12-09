@@ -54,6 +54,7 @@ type Customer = {
   phone: string;
   isEligibleForCommission: number;
   exchangePoint: number;
+  loyaltyPoint?: number;
   dueBalance?: number;
 };
 
@@ -96,9 +97,16 @@ const BillingPage: React.FC = () => {
   const [custIndex, setCustIndex] = useState(0);
   const [exchangePoint, setExchangePoint] = useState(0);
   const [exchangeUsed, setExchangeUsed] = useState(0);
+  const [loyaltyPoint, setLoyaltyPoint] = useState(0);
+  const [loyaltyUsed, setLoyaltyUsed] = useState(0);
+  const [loyaltyWanted, setLoyaltyWanted] = useState(false);
   const [bypassCap, setBypassCap] = useState(false);
   const [isTaxBill, setIsTaxBill] = useState(true);
   const [isCommission, setIsCommission] = useState(false);
+  const [taxEnabled, setTaxEnabled] = useState(true);
+  const [commissionEnabled, setCommissionEnabled] = useState(true);
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(false);
+  const [loyaltyPercent, setLoyaltyPercent] = useState(0);
 
   const [search, setSearch] = useState('');
   const [nameHits, setNameHits] = useState<string[]>([]);
@@ -169,6 +177,16 @@ const BillingPage: React.FC = () => {
         setCanBillWithoutStock(!!res.data.canBillWithoutStock);
         setBillingType(res.data.billingType === 2 ? 2 : 1);
         setPriceEditable(res.data.isEditablePrice !== 0);
+        const taxOn = res.data.isTax !== 0;
+        const commOn = res.data.isEnableCommission !== 0;
+        setTaxEnabled(taxOn);
+        setCommissionEnabled(commOn);
+        setLoyaltyEnabled(res.data.isLoyalty === 1);
+        setLoyaltyPercent(Number(res.data.loyaltyPercent) || 0);
+        if (!(searchParams.get('edit') || '').trim()) {
+          setIsTaxBill(taxOn);
+          if (!commOn) setIsCommission(false);
+        }
       }
     }).catch(() => undefined);
   }, []);
@@ -251,7 +269,12 @@ const BillingPage: React.FC = () => {
 
   const extra = parseFloat(extraDisc) || 0;
   const exchCredit = Number(exchangeUsed) || 0;
-  const payable = Math.max(0, totals.grandTotal - extra - exchCredit);
+  const loyaltyCredit = loyaltyEnabled ? Number(loyaltyUsed) || 0 : 0;
+  const showCommission = commissionEnabled && isCommission;
+  const payable = Math.max(0, totals.grandTotal - extra - exchCredit - loyaltyCredit);
+  const loyaltyEarn = loyaltyEnabled && !editBillId && loyaltyPercent > 0 && (customerId > 0 || (customerName.trim() && customerName.trim() !== '-'))
+    ? Math.round(totals.grandTotal * loyaltyPercent * 10) / 1000
+    : 0;
   const cashAmt = parseFloat(cashPaid) || 0;
   const bankAmt = parseFloat(bankPaid) || 0;
   const paidAmt = cashAmt + bankAmt;
@@ -273,9 +296,16 @@ const BillingPage: React.FC = () => {
 
   useEffect(() => {
     const afterExtra = Math.max(0, totals.grandTotal - extra);
-    const maxUse = Math.min(exchangePoint, afterExtra);
-    if (exchangeUsed > maxUse) setExchangeUsed(maxUse);
-  }, [totals.grandTotal, extra, exchangePoint, exchangeUsed]);
+    const maxExch = Math.min(exchangePoint, afterExtra);
+    if (exchangeUsed > maxExch) setExchangeUsed(maxExch);
+    const afterExch = Math.max(0, afterExtra - Math.min(exchangeUsed, maxExch));
+    const maxLoyalty = loyaltyEnabled && !editBillId ? Math.min(loyaltyPoint, afterExch) : 0;
+    if (loyaltyWanted) {
+      if (loyaltyUsed !== maxLoyalty) setLoyaltyUsed(maxLoyalty);
+    } else if (loyaltyUsed > maxLoyalty) {
+      setLoyaltyUsed(maxLoyalty);
+    }
+  }, [totals.grandTotal, extra, exchangePoint, exchangeUsed, loyaltyEnabled, loyaltyPoint, loyaltyUsed, loyaltyWanted, editBillId]);
 
   useEffect(() => {
     if (!autoPay.current) return;
@@ -342,10 +372,14 @@ const BillingPage: React.FC = () => {
     setCustomerPhone(c.phone === '-' ? '' : c.phone);
     setExchangePoint(c.exchangePoint || 0);
     setExchangeUsed(0);
+    const pts = Number(c.loyaltyPoint || 0);
+    setLoyaltyPoint(pts);
+    setLoyaltyUsed(0);
+    setLoyaltyWanted(false);
     const due = Number(c.dueBalance || 0);
     setCustomerDue(due);
     if (due > 0.001) toast.info(`Due ₹${due.toFixed(2)}`);
-    if (c.isEligibleForCommission === 1) setIsCommission(true);
+    if (commissionEnabled && c.isEligibleForCommission === 1) setIsCommission(true);
     clearCustSuggest();
   };
 
@@ -367,7 +401,7 @@ const BillingPage: React.FC = () => {
       if (pick) pickCustomer(pick);
       if (e.key === 'Tab') {
         if (field === 'name') custPhoneRef.current?.focus();
-        else taxBillRef.current?.focus();
+        else if (taxEnabled) taxBillRef.current?.focus();
       }
     }
   };
@@ -388,6 +422,7 @@ const BillingPage: React.FC = () => {
             onClick={() => pickCustomer(c)}
           >
             <span>{c.name} {c.phone && c.phone !== '-' ? `· ${c.phone}` : ''}</span>
+            {loyaltyEnabled && Number(c.loyaltyPoint) > 0.001 && <em className="pos-due-tag">Loyalty {rupee(Number(c.loyaltyPoint))}</em>}
             {Number(c.dueBalance) > 0.001 && <em className="pos-due-tag">Due {rupee(Number(c.dueBalance))}</em>}
           </button>
         ))}
@@ -701,9 +736,9 @@ const BillingPage: React.FC = () => {
     customerName: customerName || '-',
     customerPhn: customerPhone || '-',
     customerId,
-    isEligibleForCommission: isCommission ? 1 : 0,
+    isEligibleForCommission: commissionEnabled && isCommission ? 1 : 0,
     priceCategory: 3,
-    isTaxBill: isTaxBill ? 1 : 0,
+    isTaxBill: taxEnabled && isTaxBill ? 1 : 0,
     finalDiscount: extra,
     payableAmount: payable,
     grandTotal: totals.grandTotal,
@@ -743,8 +778,11 @@ const BillingPage: React.FC = () => {
     clearCustSuggest();
     setExchangePoint(0);
     setExchangeUsed(0);
+    setLoyaltyPoint(0);
+    setLoyaltyUsed(0);
+    setLoyaltyWanted(false);
     setBypassCap(false);
-    setIsTaxBill(true);
+    setIsTaxBill(taxEnabled);
     setIsCommission(false);
     setExtraDisc('0');
     setMode('1');
@@ -806,6 +844,7 @@ const BillingPage: React.FC = () => {
         balance: due,
         quotationId: editBillId ? 0 : quotationId,
         exchangePointUsed: editBillId ? 0 : exchangeUsed,
+        loyaltyPointUsed: editBillId ? 0 : loyaltyCredit,
       };
       const res: any = editBillId
         ? await api.updateBill(editBillId, payload)
@@ -1474,7 +1513,9 @@ const BillingPage: React.FC = () => {
               <thead>
                 <tr>
                   <th>#</th><th>Code</th><th>Item Name</th><th>Qty</th><th>Price</th>
-                  <th>Discount</th><th>Commission</th><th>Total</th><th>Action</th>
+                  <th>Discount</th>
+                  {showCommission && <th>Commission</th>}
+                  <th>Total</th><th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -1517,8 +1558,8 @@ const BillingPage: React.FC = () => {
                         />
                       </div>
                     </td>
-                    <td>₹{money(isCommission ? line.commission : 0)}</td>
-                    <td>₹{money(isCommission ? line.total : line.qty * line.price - line.discount)}</td>
+                    {showCommission && <td>₹{money(line.commission)}</td>}
+                    <td>₹{money(showCommission ? line.total : line.qty * line.price - line.discount)}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <button className="pos-btn pos-btn-outline" type="button" onClick={() => removeLine(line.key)}>Delete</button>
                     </td>
@@ -1641,16 +1682,22 @@ const BillingPage: React.FC = () => {
                   />
                   {customerSuggest('phone')}
                 </div>
+                {(taxEnabled || commissionEnabled) && (
                 <div className="pos-save-toggles">
-                  <label className={`pos-tog pos-tog-compact ${isTaxBill ? 'pos-tog-on' : ''}`}>
-                    <input ref={taxBillRef} type="checkbox" checked={isTaxBill} onChange={(e) => { markSaleDraft(); setIsTaxBill(e.target.checked); }} />
-                    Tax bill
-                  </label>
-                  <label className={`pos-tog pos-tog-compact ${isCommission ? 'pos-tog-on' : ''}`}>
-                    <input type="checkbox" checked={isCommission} onChange={(e) => { markSaleDraft(); setIsCommission(e.target.checked); }} />
-                    Commission
-                  </label>
+                  {taxEnabled && (
+                    <label className={`pos-tog pos-tog-compact ${isTaxBill ? 'pos-tog-on' : ''}`}>
+                      <input ref={taxBillRef} type="checkbox" checked={isTaxBill} onChange={(e) => { markSaleDraft(); setIsTaxBill(e.target.checked); }} />
+                      Tax bill
+                    </label>
+                  )}
+                  {commissionEnabled && (
+                    <label className={`pos-tog pos-tog-compact ${isCommission ? 'pos-tog-on' : ''}`}>
+                      <input type="checkbox" checked={isCommission} onChange={(e) => { markSaleDraft(); setIsCommission(e.target.checked); }} />
+                      Commission
+                    </label>
+                  )}
                 </div>
+                )}
               </div>
               {customerDue > 0.001 && (
                 <p className="pos-save-inline pos-save-inline-warn pos-old-due">
@@ -1681,6 +1728,31 @@ const BillingPage: React.FC = () => {
                 </div>
               )}
 
+              {loyaltyEnabled && !editBillId && loyaltyPoint > 0.001 && (
+                <div className="pos-save-inline pos-save-inline-info">
+                  <span>Loyalty {rupee(loyaltyPoint)}{loyaltyCredit > 0 ? ` · using ${rupee(loyaltyCredit)}` : ''}</span>
+                  {loyaltyCredit > 0 ? (
+                    <button className="pos-btn pos-btn-sm pos-btn-outline" type="button" onClick={() => { markSaleDraft(); setLoyaltyWanted(false); setLoyaltyUsed(0); }}>
+                      Clear
+                    </button>
+                  ) : (
+                    <button
+                      className="pos-btn pos-btn-sm"
+                      type="button"
+                      onClick={() => {
+                        markSaleDraft();
+                        setLoyaltyWanted(true);
+                      }}
+                    >
+                      Apply
+                    </button>
+                  )}
+                </div>
+              )}
+              {loyaltyEnabled && !editBillId && loyaltyEarn > 0.001 && (
+                <p className="pos-save-inline pos-save-inline-info">This bill earns {rupee(loyaltyEarn)} loyalty</p>
+              )}
+
               <p className="pos-save-section-label">Bill total</p>
               <div className="pos-save-totals-bar">
                 <div className="pos-save-chip">
@@ -1691,16 +1763,18 @@ const BillingPage: React.FC = () => {
                   <span>Disc</span>
                   <strong>{money(totals.discountTotal)}</strong>
                 </div>
-                <div className="pos-save-chip">
-                  <span>Comm</span>
-                  <strong>{money(totals.commissionTotal)}</strong>
-                </div>
+                {showCommission && (
+                  <div className="pos-save-chip">
+                    <span>Comm</span>
+                    <strong>{money(totals.commissionTotal)}</strong>
+                  </div>
+                )}
                 <div className="pos-save-chip">
                   <span>Grand</span>
                   <strong>{money(totals.grandTotal)}</strong>
                 </div>
                 <div className="pos-save-chip pos-save-chip-edit">
-                  <span>Extra</span>
+                  <span>Bill Disc</span>
                   <input
                     className="pos-inp pos-save-extra-inp"
                     value={extraDisc}
@@ -1712,6 +1786,12 @@ const BillingPage: React.FC = () => {
                   <div className="pos-save-chip">
                     <span>Exch. Point</span>
                     <strong>{money(exchCredit)}</strong>
+                  </div>
+                )}
+                {loyaltyCredit > 0 && (
+                  <div className="pos-save-chip">
+                    <span>Loyalty</span>
+                    <strong>{money(loyaltyCredit)}</strong>
                   </div>
                 )}
                 <div className="pos-save-chip pos-save-chip-pay pos-save-chip-pay-desk">

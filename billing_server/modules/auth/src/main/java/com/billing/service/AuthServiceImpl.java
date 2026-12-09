@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -20,6 +21,8 @@ public class AuthServiceImpl implements AuthService {
     private final CustomUserRepository usersRepository;
     private final UserRepository userRepository;
     private final AccessTokenUtils accessTokenUtils;
+    private static final Set<Long> ROOT_ONLY_MODULES = Set.of(4L, 142L, 143L, 144L);
+
     private final LicenseValidator licenseValidator;
 
     public AuthServiceImpl(
@@ -45,13 +48,13 @@ public class AuthServiceImpl implements AuthService {
             return List.of();
         }
         try {
-            return this.userRepository.findModuleIdsByUserId(userId).stream()
+            return stripRootOnly(userId, this.userRepository.findModuleIdsByUserId(userId).stream()
                     .map(Number::longValue)
-                    .toList();
+                    .toList());
         } catch (Exception ignored) {
-            return this.userRepository.findRawModuleIdsByUserId(userId).stream()
+            return stripRootOnly(userId, this.userRepository.findRawModuleIdsByUserId(userId).stream()
                     .map(Number::longValue)
-                    .toList();
+                    .toList());
         }
     }
 
@@ -70,5 +73,12 @@ public class AuthServiceImpl implements AuthService {
         responseDO.setSuccess(true);
         responseDO.setData(userDTO);
         return responseDO;
+    }
+
+    private List<Long> stripRootOnly(Long userId, List<Long> moduleIds) {
+        if (userId != null && userId == 1L) {
+            return moduleIds;
+        }
+        return moduleIds.stream().filter(id -> !ROOT_ONLY_MODULES.contains(id)).toList();
     }
 }

@@ -133,6 +133,7 @@ public class BillingWriteService {
         if (nz(request.getExchangePointUsed()) > 0 && customerId != null && customerId > 0) {
             useExchangePoint(customerId, billId, request.getExchangePointUsed(), uid);
         }
+        applyLoyalty(customerId, billId, request, uid);
 
         return new SaveBillResponse(billNo, billId);
     }
@@ -707,6 +708,71 @@ public class BillingWriteService {
                         "Bill of Materials: " + productName, canBillWithoutStock);
             }
         }
+    }
+
+    private void applyLoyalty(Long customerId, long billId, SaveBillRequest request, Long uid) {
+        if (customerId == null || customerId <= 0) {
+            return;
+        }
+        var company = adminService.company();
+        if (company.getIsLoyalty() == null || company.getIsLoyalty() != 1) {
+            return;
+        }
+        double used = nz(request.getLoyaltyPointUsed());
+        double percent = company.getLoyaltyPercent() == null ? 0 : company.getLoyaltyPercent();
+        double base = nz(request.getGrandTotal());
+        if (base <= 0) {
+            base = Math.max(0, nz(request.getPriceTotal()) - nz(request.getDiscountTotal()) - nz(request.getFinalDiscount()));
+        }
+        double earned = percent > 0 ? round3(base * percent / 100.0) : 0;
+        if (used <= 0 && earned <= 0) {
+            return;
+        }
+        Double oldPoint = jdbcTemplate.query(
+                "SELECT IFNULL(loyalty_point, 0) FROM customers WHERE id = ?",
+                rs -> rs.next() ? rs.getDouble(1) : 0d,
+                customerId
+        );
+        double old = oldPoint == null ? 0 : oldPoint;
+        double actualUsed = Math.min(Math.max(0, used), old);
+        double afterUse = round3(old - actualUsed);
+        double total = round3(afterUse + earned);
+        jdbcTemplate.update("UPDATE customers SET loyalty_point = ? WHERE id = ?", total, customerId);
+        try {
+            jdbcTemplate.update(
+                    "UPDATE prod_bill SET loyalty_earned = ?, loyalty_used = ? WHERE id = ?",
+                    earned, actualUsed, billId
+            );
+        } catch (Exception ignored) {
+            // older DBs without bill loyalty columns still credit the customer
+        }
+        if (actualUsed > 0) {
+            insertLoyaltyLedger(customerId, billId, old, -actualUsed, afterUse, uid,
+                    "Loyalty used as bill discount");
+        }
+        if (earned > 0) {
+            insertLoyaltyLedger(customerId, billId, afterUse, earned, total, uid,
+                    "Loyalty earned " + trimNum(percent) + "% of bill " + trimNum(base));
+        }
+    }
+
+    private void insertLoyaltyLedger(Long customerId, long billId, double oldPoint, double points, double totalPoint, Long uid, String notes) {
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO customers_loyalty_point (customer_id, bill_id, old_point, points, total_point, uid, date_time, notes) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?)",
+                    customerId, billId, oldPoint, points, totalPoint, uid, notes
+            );
+        } catch (Exception ignored) {
+            // ledger is optional if the table is missing
+        }
+    }
+
+    private double round3(double value) {
+        return BigDecimal.valueOf(value).setScale(3, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    private String trimNum(double value) {
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
     private void useExchangePoint(Long customerId, long billId, double pointsUsed, Long uid) {

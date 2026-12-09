@@ -22,6 +22,10 @@ const empty = {
   barcodeWidthMm: 50,
   barcodeHeightMm: 30,
   isEditablePrice: 1,
+  isTax: 1,
+  isEnableCommission: 1,
+  isLoyalty: 0,
+  loyaltyPercent: 0,
 };
 
 const CompanyDetailsPage: React.FC = () => {
@@ -46,6 +50,10 @@ const CompanyDetailsPage: React.FC = () => {
           barcodeWidthMm: Number(data.barcodeWidthMm) || 50,
           barcodeHeightMm: Number(data.barcodeHeightMm) || 30,
           isEditablePrice: data.isEditablePrice === 0 ? 0 : 1,
+          isTax: data.isTax === 0 ? 0 : 1,
+          isEnableCommission: data.isEnableCommission === 0 ? 0 : 1,
+          isLoyalty: data.isLoyalty === 1 ? 1 : 0,
+          loyaltyPercent: Number(data.loyaltyPercent) || 0,
         });
       })
       .catch((err) => toast.error(adminError(err, 'Could not load company details')));
@@ -83,6 +91,10 @@ const CompanyDetailsPage: React.FC = () => {
         barcodeWidthMm: Number(form.barcodeWidthMm) || 50,
         barcodeHeightMm: Number(form.barcodeHeightMm) || 30,
         isEditablePrice: form.isEditablePrice === 1 ? 1 : 0,
+        isTax: form.isTax === 1 ? 1 : 0,
+        isEnableCommission: form.isEnableCommission === 1 ? 1 : 0,
+        isLoyalty: form.isLoyalty === 1 ? 1 : 0,
+        loyaltyPercent: form.isLoyalty === 1 ? Number(form.loyaltyPercent) || 0 : Number(form.loyaltyPercent) || 0,
       });
       toast.success('Company details saved');
     } catch (err) {
@@ -111,11 +123,61 @@ const CompanyDetailsPage: React.FC = () => {
             <label>Address & Phone Number <span className="req">*</span></label>
             <textarea className="mst-area" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </div>
-          <div className="mst-fg">
-            <label>GSTIN No</label>
-            <input className="mst-inp" maxLength={15} value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} />
-            <div className="mst-note">15 character GSTIN (optional)</div>
+          <label className="mst-check">
+            <input
+              type="checkbox"
+              checked={form.isTax === 1}
+              onChange={(e) => setForm({ ...form, isTax: e.target.checked ? 1 : 0 })}
+            />
+            Enable tax / GST
+          </label>
+          <div className="mst-note" style={{ marginTop: -6 }}>
+            If checked, billing shows Tax bill (on by default) and GST fields. If unchecked, tax option and GST fields are hidden.
           </div>
+          {form.isTax === 1 && (
+            <div className="mst-fg">
+              <label>GSTIN No</label>
+              <input className="mst-inp" maxLength={15} value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })} />
+              <div className="mst-note">15 character GSTIN (optional)</div>
+            </div>
+          )}
+          <label className="mst-check">
+            <input
+              type="checkbox"
+              checked={form.isEnableCommission === 1}
+              onChange={(e) => setForm({ ...form, isEnableCommission: e.target.checked ? 1 : 0 })}
+            />
+            Enable commission
+          </label>
+          <div className="mst-note" style={{ marginTop: -6 }}>
+            If checked, billing shows the Commission option and related product/customer fields.
+          </div>
+          <label className="mst-check">
+            <input
+              type="checkbox"
+              checked={form.isLoyalty === 1}
+              onChange={(e) => setForm({ ...form, isLoyalty: e.target.checked ? 1 : 0 })}
+            />
+            Enable loyalty points
+          </label>
+          <div className="mst-note" style={{ marginTop: -6 }}>
+            If checked, each bill credits a % of the bill total to the customer. Next bill can apply it as discount.
+          </div>
+          {form.isLoyalty === 1 && (
+            <div className="mst-fg">
+              <label>Loyalty % of bill total</label>
+              <input
+                className="mst-inp"
+                type="number"
+                min={0}
+                max={100}
+                step="0.01"
+                value={form.loyaltyPercent}
+                onChange={(e) => setForm({ ...form, loyaltyPercent: Number(e.target.value) })}
+              />
+              <div className="mst-note">Example: 5% on a ₹100 bill credits ₹5.00 loyalty.</div>
+            </div>
+          )}
           <div className="mst-fg">
             <label>Bank Details</label>
             <textarea className="mst-area" value={form.bankDetails} onChange={(e) => setForm({ ...form, bankDetails: e.target.value })} placeholder="Account Name, Account No, IFSC, Bank, Branch" />
@@ -242,10 +304,12 @@ const CompanyDetailsPage: React.FC = () => {
             <label>Address & Phone Number <span className="req">*</span></label>
             <textarea className="mst-area" value={newBranch.address} onChange={(e) => setNewBranch({ ...newBranch, address: e.target.value })} />
           </div>
+          {form.isTax === 1 && (
           <div className="mst-fg">
             <label>GSTIN No</label>
             <input className="mst-inp" maxLength={15} value={newBranch.gstin} onChange={(e) => setNewBranch({ ...newBranch, gstin: e.target.value.toUpperCase() })} />
           </div>
+          )}
           <div className="mst-actions">
             <button className="mst-btn mst-btn-primary" type="submit" disabled={branchBusy}>{branchBusy ? 'Adding…' : 'Add Branch'}</button>
           </div>

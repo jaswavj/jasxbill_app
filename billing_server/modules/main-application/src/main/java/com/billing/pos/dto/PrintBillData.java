@@ -19,6 +19,8 @@ public class PrintBillData {
     private Double productDiscount;
     private Double extraDiscount;
     private Double exchangePointUsed;
+    private Double loyaltyPointUsed;
+    private Double loyaltyEarned;
     private Double payable;
     private Double paid;
     private Double balance;

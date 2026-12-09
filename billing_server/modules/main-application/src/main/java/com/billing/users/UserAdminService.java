@@ -40,6 +40,7 @@ public class UserAdminService {
     private final UserModuleCatalog userModuleCatalog;
 
     public List<ModuleData> modules() {
+        requireRootUser();
         userModuleCatalog.ensureCatalog();
         return jdbcTemplate.query(
                 "SELECT m.id, m.module_name, IFNULL(m.is_group, 1) AS is_group, IFNULL(m.group_id, 0) AS group_id "
@@ -61,6 +62,7 @@ public class UserAdminService {
     }
 
     public List<BranchOptionData> companies() {
+        requireRootUser();
         if (isAdmin()) {
             return jdbcTemplate.query(
                     "SELECT id, IFNULL(shop_name,'') AS shop_name, IFNULL(branch_code,'') AS branch_code " +
@@ -81,6 +83,7 @@ public class UserAdminService {
     }
 
     public List<UserOptionData> users(Long branchId) {
+        requireRootUser();
         Long target = resolveTargetBranch(branchId, false);
         if (target == null) {
             return List.of();
@@ -95,6 +98,7 @@ public class UserAdminService {
 
     @Transactional
     public void createUser(CreateUserRequest request) {
+        requireRootUser();
         String fullName = required(request.getFullName(), "Full name is required");
         String userName = required(request.getUserName(), "Username is required");
         String password = required(request.getPassword(), "Password is required");
@@ -132,6 +136,7 @@ public class UserAdminService {
     }
 
     public UserPermissionsData modulePermissions(Long userId) {
+        requireRootUser();
         UserPermissionsData data = new UserPermissionsData();
         data.setUserId(userId);
         data.setName(userDisplayName(userId));
@@ -146,12 +151,14 @@ public class UserAdminService {
 
     @Transactional
     public void updateModulePermissions(Long userId, PermissionUpdateRequest request) {
+        requireRootUser();
         requireUser(userId);
         jdbcTemplate.update("DELETE FROM user_permission WHERE uid = ?", userId);
         saveModulePermissions(userId, request == null ? null : request.getIds());
     }
 
     public UserPermissionsData specialPermissions(Long userId) {
+        requireRootUser();
         UserPermissionsData data = new UserPermissionsData();
         data.setUserId(userId);
         data.setName(userDisplayName(userId));
@@ -174,6 +181,7 @@ public class UserAdminService {
 
     @Transactional
     public void updateSpecialPermissions(Long userId, PermissionUpdateRequest request) {
+        requireRootUser();
         requireUser(userId);
         jdbcTemplate.update("DELETE FROM user_special_permission WHERE user_id = ?", userId);
         List<Long> ids = request == null || request.getIds() == null ? List.of() : request.getIds();
@@ -374,6 +382,14 @@ public class UserAdminService {
             throw new RuntimeException("User not found");
         }
         return rows.get(0).getName();
+    }
+
+    private void requireRootUser() {
+        AppUser user = AppContext.get();
+        Long id = user == null ? null : user.getId();
+        if (id == null || id != 1L) {
+            throw new RuntimeException("Only the main admin can manage users and permissions");
+        }
     }
 
     private boolean isAdmin() {

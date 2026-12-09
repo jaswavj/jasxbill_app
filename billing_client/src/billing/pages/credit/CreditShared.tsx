@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { creditApi, creditData, creditError } from '../../../api/credit/credit-api-service';
+import { useBillDetail } from '../account-reports/BillDetailModal';
+import PurchaseDetailModal, { type PurchaseHeader } from '../inventory/PurchaseDetailModal';
 import '../master/Master.css';
 import './Credit.css';
 
@@ -240,6 +242,8 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
   const [bankPaid, setBankPaid] = useState('');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
+  const [purchaseOpen, setPurchaseOpen] = useState<PurchaseHeader | null>(null);
+  const { openBill, billModal } = useBillDetail();
 
   const load = async () => {
     try {
@@ -461,8 +465,30 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
                       const label =
                         type === 'COLLECTION' && !isCustomer ? 'PAYMENT'
                           : type.replace('_', ' ');
+                      const canOpen = (type === 'BILL' && row.docNo) || (type === 'PURCHASE' && row.refId > 0);
+                      const openRow = () => {
+                        if (type === 'BILL' && row.docNo) openBill(row.docNo);
+                        else if (type === 'PURCHASE' && row.refId > 0) {
+                          setPurchaseOpen({
+                            id: row.refId,
+                            title: row.docNo || String(row.refId),
+                            supplierName: account.name,
+                            invoiceDate: row.date,
+                            total: row.amount,
+                            paid: row.paid,
+                            balance: row.pending,
+                            userName: row.userName,
+                            entryDate: row.date,
+                            entryTime: row.time,
+                          });
+                        }
+                      };
                       return (
-                        <tr key={`${type}-${i}-${row.date}-${row.time}`} className={rowClass}>
+                        <tr
+                          key={`${type}-${i}-${row.date}-${row.time}`}
+                          className={`${rowClass}${canOpen ? ' mst-click-row' : ''}`}
+                          onClick={canOpen ? openRow : undefined}
+                        >
                           <td>{i + 1}</td>
                           <td><span className={`crd-badge ${badge}`}>{label}</span></td>
                           <td>
@@ -591,6 +617,10 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
           </div>
         </div>
       </div>
+      {billModal}
+      {purchaseOpen && (
+        <PurchaseDetailModal header={purchaseOpen} onClose={() => setPurchaseOpen(null)} />
+      )}
     </div>
   );
 };

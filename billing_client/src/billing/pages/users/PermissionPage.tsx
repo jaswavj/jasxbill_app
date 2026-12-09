@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { usersApi, usersData, usersError } from '../../../api/users/users-api-service';
+import { saveLoginDataAction } from '../../../login/components/state/loginSlice';
 import { RootState } from '../../../state/store';
 import '../master/Master.css';
 import './Users.css';
@@ -14,6 +15,8 @@ type Perms = { userId: number; name: string; all: PermItem[]; selectedIds: numbe
 
 const PermissionPage: React.FC<{ kind: Kind }> = ({ kind }) => {
   const isModule = kind === 'module';
+  const dispatch = useDispatch();
+  const loginUserId = Number(useSelector((s: RootState) => s.loginData.id)) || 0;
   const isAdmin = Number(useSelector((s: RootState) => s.loginData.isAdmin)) === 1;
   const loginBranchId = Number(useSelector((s: RootState) => s.loginData.branchId)) || 0;
   const [companies, setCompanies] = useState<CompanyOpt[]>([]);
@@ -95,6 +98,9 @@ const PermissionPage: React.FC<{ kind: Kind }> = ({ kind }) => {
         await usersApi.saveSpecialPermissions(Number(userId), selected);
       }
       toast.success('Permissions updated');
+      if (isModule && Number(userId) === loginUserId) {
+        dispatch(saveLoginDataAction({ moduleIds: selected }));
+      }
     } catch (err) {
       toast.error(usersError(err, 'Could not update permissions'));
     } finally {

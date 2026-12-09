@@ -13,6 +13,13 @@ npm run electron:build(env.electron and D:\MYFILES\billing\JASXBILL\billing_clie
 for andriod app
 npm run android:sync (.env.android)
 
+check before
+D:\MYFILES\billing\0 Deploys\48-kmp\billing_client\android\local.properties
+## This file is machine-specific. Do not commit it. 
+sdk.dir=C:\\Users\\RESHMA GROUPS\\AppData\\Local\\Android\\Sdk
+
+npm run android:apk for app build(we can use this in cursor but andriod studio should be installed in that system)
+
 for run in android studio
 cd android
 .\gradlew --stop
