@@ -23,3 +23,18 @@ npm run android:apk for app build(we can use this in cursor but andriod studio s
 for run in android studio
 cd android
 .\gradlew --stop
+
+//////////////////
+if apk blocked while install
+
+1. Open Android Settings.
+2. Go to Apps → Special app access.
+3. Select Install unknown apps.
+4. Select WhatsApp.
+5. Enable Allow from this source.
+
+if after enable also auto block 
+1. Open Settings.
+2. Go to Security and privacy.
+3. Scroll down to Auto Blocker.
+4. Turn it OFF.
