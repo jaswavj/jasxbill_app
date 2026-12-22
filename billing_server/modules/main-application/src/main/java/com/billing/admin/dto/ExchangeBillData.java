@@ -10,6 +10,7 @@ public class ExchangeBillData {
     private String billNo;
     private Long customerId;
     private String cusName;
+    private String cusPhn;
     private String total;
     private String payable;
     private String paid;

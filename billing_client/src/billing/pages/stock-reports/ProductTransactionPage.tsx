@@ -8,23 +8,34 @@ import '../credit/Credit.css';
 import '../statistics/Stats.css';
 import ReportActions from '../account-reports/ReportActions';
 
-type Hit = { id: number; name: string };
+type Hit = { id: number; name: string; code?: string };
 type Row = { productName: string; stockIn: number; stockOut: number; stockNow: number; notes: string; dateTime: string; userName: string; adjType: number; unit: string };
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const productNames = (raw: unknown): string[] => {
+const productHits = (raw: unknown): Hit[] => {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((item) => (typeof item === 'string' ? item : item?.name || item?.productName || ''))
-    .filter((name): name is string => Boolean(name));
+    .map((item): Hit | null => {
+      if (typeof item === 'string') return { id: 0, name: item };
+      if (!item || typeof item !== 'object') return null;
+      const rec = item as { id?: number; code?: string; name?: string; productName?: string };
+      const name = rec.name || rec.productName || '';
+      if (!name && rec.code == null) return null;
+      return {
+        id: Number(rec.id) || 0,
+        code: rec.code != null ? String(rec.code) : undefined,
+        name,
+      };
+    })
+    .filter((h): h is Hit => Boolean(h && (h.name || h.code)));
 };
 
 const ProductTransactionPage: React.FC = () => {
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [term, setTerm] = useState('');
-  const [hits, setHits] = useState<string[]>([]);
+  const [hits, setHits] = useState<Hit[]>([]);
   const [prod, setProd] = useState<Hit | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -42,25 +53,27 @@ const ProductTransactionPage: React.FC = () => {
     timer.current = window.setTimeout(async () => {
       try {
         const res: any = await billingApi.searchProducts(q.trim());
-        setHits(productNames(res?.data));
+        setHits(productHits(res?.data));
       } catch {
         setHits([]);
       }
     }, 250);
   };
 
-  const selectProd = async (name: string) => {
-    setTerm(name);
+  const selectProd = async (hit: Hit) => {
+    setTerm(hit.code ? `${hit.code} — ${hit.name}` : hit.name);
     setHits([]);
     try {
-      const res: any = await billingApi.productByName(name);
+      const res: any = hit.code
+        ? await billingApi.productByCode(hit.code)
+        : await billingApi.productByName(hit.name);
       const p = res?.data;
       if (!p?.id) {
         toast.warning('Product not found.');
         setProd(null);
         return;
       }
-      setProd({ id: p.id, name: p.name || name });
+      setProd({ id: p.id, name: p.name || hit.name, code: p.code || hit.code });
     } catch {
       setProd(null);
       toast.error('Could not load product');
@@ -101,12 +114,14 @@ const ProductTransactionPage: React.FC = () => {
             />
             {hits.length > 0 && (
               <ul className="crd-dropdown">
-                {hits.map((name) => (
-                  <li key={name} onClick={() => { void selectProd(name); }}>{name}</li>
+                {hits.map((hit, i) => (
+                  <li key={hit.id || `${hit.code}-${hit.name}-${i}`} onClick={() => { void selectProd(hit); }}>
+                    {hit.code ? `${hit.code} — ${hit.name}` : hit.name}
+                  </li>
                 ))}
               </ul>
             )}
-            {prod && <span className="mst-note">Selected: {prod.name}</span>}
+            {prod && <span className="mst-note">Selected: {prod.code ? `${prod.code} — ${prod.name}` : prod.name}</span>}
           </div>
           <div className="mst-actions">
             <button className="mst-btn mst-btn-primary" type="button" onClick={() => search(0)}>Generate Report</button>

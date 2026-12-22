@@ -6,6 +6,8 @@ import lombok.Data;
 public class CompanyDetailsData {
     private Long id;
     private String branchCode;
+    /** Prefix for auto product codes, e.g. JAS → JAS001 */
+    private String productCodePrefix;
     private String shopName;
     private String address;
     private String gstin;

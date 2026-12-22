@@ -8,19 +8,19 @@ import {
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { RootState } from '../../state/store'
 import { useSidebar } from '../../context/SidebarContext'
 import { defaultAppPath } from '../../billing/config/menu.config'
 import { authLogout } from '../../login/components/state/loginSlice'
 import { routerPathNames } from '../../routes/routerPathNames'
-import { appHref } from '../../billingConfig'
 import billingConfig from '../../billingConfig'
 import { useThemeMode } from '../../theme/ThemeRoot'
 import './header.css'
 
 const Header = () => {
     const dispatch = useDispatch()
+    const navigate = useNavigate()
     const { toggleMobileSidebar, toggleSidebar, collapsed } = useSidebar()
     const { mode, toggleTheme } = useThemeMode()
     const loginData = useSelector((state: RootState) => state.loginData)
@@ -50,7 +50,7 @@ const Header = () => {
 
     const handleLogout = () => {
         dispatch(authLogout())
-        window.location.href = appHref('/login')
+        navigate(routerPathNames.login, { replace: true })
     }
 
     return (

@@ -196,8 +196,8 @@ export const billingMenuConfig: MenuItemConfig[] = [
     moduleId: MENU_MODULE.inventory,
     submenus: [
       { id: 'supplier', name: 'Supplier', url: routerPathNames.inventory.supplier, icon: 'fas fa-truck', moduleId: MENU_SUB.supplier },
-      { id: 'stock', name: 'Stock Management', url: routerPathNames.inventory.stock, icon: 'fas fa-warehouse', moduleId: MENU_SUB.stock },
       { id: 'purchase', name: 'Purchase Entry', url: routerPathNames.inventory.purchase, icon: 'fas fa-file-import', moduleId: MENU_SUB.purchase },
+      { id: 'stock', name: 'Stock Adjustment', url: routerPathNames.inventory.stock, icon: 'fas fa-warehouse', moduleId: MENU_SUB.stock },
       { id: 'purchase-return', name: 'Purchase Return', url: routerPathNames.inventory.purchaseReturn, icon: 'fas fa-undo', moduleId: MENU_SUB.purchaseReturn },
       { id: 'purchase-report', name: 'Purchase Report', url: routerPathNames.inventory.purchaseReport, icon: 'fas fa-chart-bar', moduleId: MENU_SUB.purchaseReport },
       { id: 'purchase-return-report', name: 'Purchase Return Report', url: routerPathNames.inventory.purchaseReturnReport, icon: 'fas fa-chart-line', moduleId: MENU_SUB.purchaseReturnReport },

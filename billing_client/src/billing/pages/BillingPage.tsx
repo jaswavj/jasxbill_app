@@ -28,7 +28,29 @@ type Product = {
   productDiscount?: number;
 };
 
+type ProductHit = { id?: number; code: string; name: string };
+
 type MenuCategory = { id: number; name: string };
+
+const productHits = (raw: unknown): ProductHit[] => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item): ProductHit | null => {
+      if (typeof item === 'string') {
+        const labeled = item.match(/^(.+?)\s+-\s+(.+)$/);
+        if (labeled) return { code: labeled[1].trim(), name: labeled[2].trim() };
+        return { code: '', name: item };
+      }
+      if (!item || typeof item !== 'object') return null;
+      const rec = item as { id?: number; code?: string; name?: string };
+      return {
+        id: rec.id,
+        code: rec.code != null ? String(rec.code) : '',
+        name: rec.name || '',
+      };
+    })
+    .filter((h): h is ProductHit => Boolean(h && (h.code || h.name)));
+};
 
 type Line = {
   key: number;
@@ -109,7 +131,7 @@ const BillingPage: React.FC = () => {
   const [loyaltyPercent, setLoyaltyPercent] = useState(0);
 
   const [search, setSearch] = useState('');
-  const [nameHits, setNameHits] = useState<string[]>([]);
+  const [nameHits, setNameHits] = useState<ProductHit[]>([]);
   const [hitIndex, setHitIndex] = useState(0);
   const [pending, setPending] = useState<Product | null>(null);
   const [qty, setQty] = useState('1');
@@ -487,12 +509,15 @@ const BillingPage: React.FC = () => {
       return;
     }
     const res: any = await api.searchProducts(value.trim());
-    setNameHits(res?.data || []);
+    setNameHits(productHits(res?.data));
     setHitIndex(0);
   };
 
-  const pickSearchHit = async (name: string) => {
-    if (!(await lookupByName(name))) toast.error(`Product not found: ${name}`);
+  const pickSearchHit = async (hit: ProductHit) => {
+    const label = hit.code || hit.name;
+    if (hit.code && (await lookupByCode(hit.code))) return;
+    if (hit.name && (await lookupByName(hit.name))) return;
+    toast.error(`Product not found: ${label}`);
   };
 
   const onSearchKey = async (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -522,9 +547,9 @@ const BillingPage: React.FC = () => {
       return;
     }
     if (open) {
-      const name = nameHits[Math.min(hitIndex, nameHits.length - 1)] || nameHits[0];
-      if (name) {
-        await pickSearchHit(name);
+      const hit = nameHits[Math.min(hitIndex, nameHits.length - 1)] || nameHits[0];
+      if (hit) {
+        await pickSearchHit(hit);
         return;
       }
     }
@@ -1461,9 +1486,9 @@ const BillingPage: React.FC = () => {
                 )}
                 {nameHits.length > 0 && (
                   <div className="pos-suggest" role="listbox">
-                    {nameHits.map((name, i) => (
+                    {nameHits.map((hit, i) => (
                       <button
-                        key={name}
+                        key={hit.id ?? `${hit.code}-${hit.name}-${i}`}
                         type="button"
                         role="option"
                         aria-selected={i === hitIndex}
@@ -1471,9 +1496,10 @@ const BillingPage: React.FC = () => {
                         className={i === hitIndex ? 'on' : ''}
                         onMouseEnter={() => setHitIndex(i)}
                         onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => pickSearchHit(name)}
+                        onClick={() => pickSearchHit(hit)}
                       >
-                        {name}
+                        <span>{hit.name}</span>
+                        {hit.code ? <em className="pos-hit-code">{hit.code}</em> : null}
                       </button>
                     ))}
                   </div>

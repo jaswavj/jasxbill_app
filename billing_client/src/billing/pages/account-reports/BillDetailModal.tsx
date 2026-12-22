@@ -16,7 +16,8 @@ type Bill = {
   exchangePointUsed?: number;
   loyaltyPointUsed?: number;
   loyaltyEarned?: number;
-  payable: number; paid: number; balance: number; cashPaid?: number; bankPaid?: number;
+  payable: number; paid: number; balance: number; currentBalance?: number; cashPaid?: number; bankPaid?: number;
+  billerName?: string;
   exchanged?: boolean; returned?: boolean;
   items: Line[]; payments: Pay[];
 };
@@ -75,7 +76,9 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
   }, [billNo]);
 
   const status = bill ? billStatus(bill) : '';
-  const due = Number(bill?.balance || 0) > 0.001;
+  const pending = Number(bill?.currentBalance ?? bill?.balance ?? 0);
+  const billedDue = Number(bill?.balance || 0);
+  const due = pending > 0.001;
   const items = bill?.items || [];
   const showGst = items.some((line) => nz(line.gst));
   const showDisc = items.some((line) => nz(line.discount));
@@ -93,7 +96,7 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
           </div>
           <div className="bdm-head-acts">
             {status ? <span className="bdm-chip warn">{status}</span> : null}
-            {bill && due ? <span className="bdm-chip due">Due ₹ {money(bill.balance)}</span> : null}
+            {bill && due ? <span className="bdm-chip due">Due ₹ {money(pending)}</span> : null}
             {bill && !due ? <span className="bdm-chip ok">Paid</span> : null}
             <button className="mst-btn mst-btn-outline" type="button" onClick={onClose}>Close</button>
           </div>
@@ -106,6 +109,7 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
             <div className="bdm-meta">
               <Meta label="Customer" value={bill.customerName || 'Walk-in'} />
               <Meta label="Phone" value={bill.customerPhone} />
+              <Meta label="Biller" value={bill.billerName} />
               <Meta label="GSTIN" value={bill.customerGstin} />
               <Meta label="Address" value={bill.customerAddress} wide />
             </div>
@@ -167,7 +171,10 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
               <SumRow label="Paid" value={bill.paid} tone="ok" />
               {nz(bill.cashPaid) && <SumRow label="Cash" value={bill.cashPaid} />}
               {nz(bill.bankPaid) && <SumRow label="Bank" value={bill.bankPaid} />}
-              <SumRow label="Balance" value={bill.balance} tone={due ? 'due' : 'ok'} />
+              <SumRow label="Balance" value={billedDue} tone={billedDue > 0.001 ? 'due' : 'ok'} />
+              {Math.abs(pending - billedDue) > 0.001 ? (
+                <SumRow label="Pending" value={pending} tone={due ? 'due' : 'ok'} />
+              ) : null}
             </aside>
 
             {(bill.payments || []).length > 0 && (

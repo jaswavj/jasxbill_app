@@ -65,6 +65,7 @@ public class AdminService {
             addIntColumn("is_enable_commission", 1);
             addIntColumn("is_loyalty", 0);
             addTableColumn("company_details", "loyalty_percent", "DOUBLE(10,3) NOT NULL DEFAULT 0");
+            addTableColumn("company_details", "product_code_prefix", "VARCHAR(16) NOT NULL DEFAULT ''");
             ensureLoyaltySchema();
         } catch (Exception ex) {
             org.slf4j.LoggerFactory.getLogger(AdminService.class)
@@ -98,6 +99,7 @@ public class AdminService {
             empty.setIsLoyalty(0);
             empty.setLoyaltyPercent(0d);
             empty.setBranchCode("MAIN");
+            empty.setProductCodePrefix("");
             return empty;
         }
         return rows.get(0);
@@ -133,6 +135,7 @@ public class AdminService {
         int isLoyalty = flagOrDefault(request.getIsLoyalty(), 0);
         double loyaltyPercent = clampDouble(request.getLoyaltyPercent(), 0, 100, 0);
         String branchCode = normalizeBranchCode(request.getBranchCode());
+        String productCodePrefix = normalizeProductCodePrefix(request.getProductCodePrefix());
         Long id = currentBranchId();
         if (id == null) {
             id = jdbcTemplate.query("SELECT id FROM company_details ORDER BY id LIMIT 1", rs -> rs.next() ? rs.getLong(1) : null);
@@ -140,13 +143,13 @@ public class AdminService {
         ensureUniqueBranchCode(branchCode, id);
         if (id != null) {
             jdbcTemplate.update(
-                    "UPDATE company_details SET shop_name=?, address=?, gstin=?, print_type=?, thermal_print_type=?, thermal_txt_file=?, billing_type=?, printer_name=?, bank_details=?, barcode_printer=?, barcode_per_row=?, barcode_width_mm=?, barcode_height_mm=?, is_editable_price=?, is_tax=?, is_enable_commission=?, is_loyalty=?, loyalty_percent=?, branch_code=? WHERE id=?",
-                    shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, isTax, isEnableCommission, isLoyalty, loyaltyPercent, branchCode, id
+                    "UPDATE company_details SET shop_name=?, address=?, gstin=?, print_type=?, thermal_print_type=?, thermal_txt_file=?, billing_type=?, printer_name=?, bank_details=?, barcode_printer=?, barcode_per_row=?, barcode_width_mm=?, barcode_height_mm=?, is_editable_price=?, is_tax=?, is_enable_commission=?, is_loyalty=?, loyalty_percent=?, branch_code=?, product_code_prefix=? WHERE id=?",
+                    shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, isTax, isEnableCommission, isLoyalty, loyaltyPercent, branchCode, productCodePrefix, id
             );
         } else {
             jdbcTemplate.update(
-                    "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, is_tax, is_enable_commission, is_loyalty, loyalty_percent, branch_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, isTax, isEnableCommission, isLoyalty, loyaltyPercent, branchCode
+                    "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, is_tax, is_enable_commission, is_loyalty, loyalty_percent, branch_code, product_code_prefix) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, isTax, isEnableCommission, isLoyalty, loyaltyPercent, branchCode, productCodePrefix
             );
         }
     }
@@ -184,7 +187,7 @@ public class AdminService {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
             PreparedStatement ps = con.prepareStatement(
-                    "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, is_tax, is_enable_commission, is_loyalty, loyalty_percent, branch_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, is_tax, is_enable_commission, is_loyalty, loyalty_percent, branch_code, product_code_prefix) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, shopName);
@@ -206,6 +209,7 @@ public class AdminService {
             ps.setInt(17, isLoyalty);
             ps.setDouble(18, loyaltyPercent);
             ps.setString(19, branchCode);
+            ps.setString(20, normalizeProductCodePrefix(current.getProductCodePrefix()));
             return ps;
         }, keys);
         Number key = keys.getKey();
@@ -479,25 +483,35 @@ public class AdminService {
 
     public ExchangeBillData exchangeBill(String billNo) {
         String no = required(billNo, "Missing bill number");
-        List<Map<String, Object>> header = jdbcTemplate.queryForList(
-                "SELECT id, customerId, total, payable, paid, cusName, date FROM prod_bill WHERE bill_display = ? AND is_cancelled = 0",
+        List<ExchangeBillData> header = jdbcTemplate.query(
+                "SELECT id, IFNULL(customerId, 0) AS customerId, total, payable, paid, " +
+                        "IFNULL(cusName, '') AS cusName, IFNULL(cusPhn, '') AS cusPhn, date " +
+                        "FROM prod_bill WHERE bill_display = ? AND is_cancelled = 0",
+                (rs, i) -> {
+                    ExchangeBillData data = new ExchangeBillData();
+                    data.setBillId(rs.getLong("id"));
+                    data.setBillNo(no);
+                    long customerId = rs.getLong("customerId");
+                    data.setCustomerId(rs.wasNull() ? 0L : customerId);
+                    String name = rs.getString("cusName");
+                    data.setCusName(name == null || name.isBlank() ? "-" : name);
+                    String phone = rs.getString("cusPhn");
+                    data.setCusPhn(phone == null || "-".equals(phone) ? "" : phone);
+                    data.setTotal(String.valueOf(rs.getObject("total")));
+                    data.setPayable(String.valueOf(rs.getObject("payable")));
+                    data.setPaid(String.valueOf(rs.getObject("paid")));
+                    data.setBillDate(rs.getObject("date") == null ? "-" : String.valueOf(rs.getObject("date")));
+                    return data;
+                },
                 no
         );
         if (header.isEmpty()) {
             throw new RuntimeException("Bill not found");
         }
-        Map<String, Object> h = header.get(0);
-        ExchangeBillData data = new ExchangeBillData();
-        data.setBillId(toL(h.get("id")));
-        data.setBillNo(no);
-        data.setCustomerId(toL(h.get("customerId")));
-        data.setCusName(h.get("cusName") == null ? "-" : String.valueOf(h.get("cusName")));
-        data.setTotal(String.valueOf(h.get("total")));
-        data.setPayable(String.valueOf(h.get("payable")));
-        data.setPaid(String.valueOf(h.get("paid")));
-        data.setBillDate(h.get("date") == null ? "-" : String.valueOf(h.get("date")));
+        ExchangeBillData data = header.get(0);
         data.setItems(jdbcTemplate.query(
-                "SELECT bd.id, bd.prod_id, p.name, bd.qty, bd.price, bd.disc, bd.total, IFNULL(bd.is_exchanged, 0) AS is_exchanged " +
+                "SELECT bd.id, bd.prod_id, p.name, COALESCE(CAST(p.code AS CHAR), '') AS code, " +
+                        "bd.qty, bd.price, bd.disc, bd.total, IFNULL(bd.is_exchanged, 0) AS is_exchanged " +
                         "FROM prod_bill b JOIN prod_bill_details bd ON bd.bill_id = b.id JOIN prod_product p ON p.id = bd.prod_id " +
                         "WHERE b.bill_display = ? AND b.is_cancelled = 0 AND bd.is_cancelled = 0",
                 (rs, i) -> {
@@ -505,6 +519,7 @@ public class AdminService {
                     item.setDetailId(rs.getLong("id"));
                     item.setProdId(rs.getLong("prod_id"));
                     item.setProductName(rs.getString("name"));
+                    item.setCode(rs.getString("code"));
                     item.setQty(rs.getDouble("qty"));
                     item.setPrice(rs.getDouble("price"));
                     item.setDisc(rs.getDouble("disc"));
@@ -551,7 +566,7 @@ public class AdminService {
         }
         long customerId = request.getCustomerId() == null ? 0 : request.getCustomerId();
         boolean isNew = false;
-        if (customerId > 1) {
+        if (customerId > 0) {
             List<Integer> same = jdbcTemplate.query(
                     "SELECT 1 FROM customers WHERE id = ? AND name = ? AND IFNULL(NULLIF(TRIM(phone_number), '-'), '') = ?",
                     (rs, i) -> 1,
@@ -561,9 +576,9 @@ public class AdminService {
                 customerId = 0;
             }
         }
-        if (customerId <= 1) {
+        if (customerId <= 0) {
             List<Long> existing = jdbcTemplate.query(
-                    "SELECT id FROM customers WHERE is_active = 1 AND id > 1 AND name = ? AND IFNULL(NULLIF(TRIM(phone_number), '-'), '') = ? ORDER BY id DESC LIMIT 1",
+                    "SELECT id FROM customers WHERE is_active = 1 AND id > 0 AND name = ? AND IFNULL(NULLIF(TRIM(phone_number), '-'), '') = ? ORDER BY id DESC LIMIT 1",
                     (rs, i) -> rs.getLong(1),
                     cusName, cusPhn
             );
@@ -576,7 +591,7 @@ public class AdminService {
         }
         int updated = jdbcTemplate.update(
                 "UPDATE prod_bill SET customerId = ?, cusName = ?, cusPhn = ? WHERE id = ? AND is_cancelled = 0 " +
-                        "AND (customerId IS NULL OR customerId <= 1)",
+                        "AND (customerId IS NULL OR customerId <= 0)",
                 customerId, cusName, cusPhn, request.getBillId()
         );
         if (updated == 0) {
@@ -632,7 +647,7 @@ public class AdminService {
         if (billId != fetchedBillId) {
             throw new RuntimeException("Bill / detail mismatch.");
         }
-        if (customerId <= 1) {
+        if (customerId <= 0) {
             throw new RuntimeException("Please assign the actual customer to this bill before exchange.");
         }
         double extraDisc = toD(b.get("extraDisc"));
@@ -766,7 +781,7 @@ public class AdminService {
         if (billId != fetchedBillId) {
             throw new RuntimeException("Bill / detail mismatch.");
         }
-        if (customerId <= 1) {
+        if (customerId <= 0) {
             throw new RuntimeException("Please assign the actual customer to this bill before return.");
         }
         Long batchId = latestBatch(prodId);
@@ -1203,7 +1218,8 @@ public class AdminService {
                 "IFNULL(barcode_height_mm, 30) AS barcode_height_mm, " +
                 "IFNULL(is_editable_price, 1) AS is_editable_price, " +
                 "IFNULL(is_tax, 1) AS is_tax, IFNULL(is_enable_commission, 1) AS is_enable_commission, " +
-                "IFNULL(is_loyalty, 0) AS is_loyalty, IFNULL(loyalty_percent, 0) AS loyalty_percent FROM company_details";
+                "IFNULL(is_loyalty, 0) AS is_loyalty, IFNULL(loyalty_percent, 0) AS loyalty_percent, " +
+                "IFNULL(product_code_prefix, '') AS product_code_prefix FROM company_details";
     }
 
     private CompanyDetailsData mapCompany(ResultSet rs) throws SQLException {
@@ -1228,6 +1244,7 @@ public class AdminService {
         data.setIsEnableCommission(flagOrDefault(rs.getInt("is_enable_commission"), 1));
         data.setIsLoyalty(flagOrDefault(rs.getInt("is_loyalty"), 0));
         data.setLoyaltyPercent(rs.getDouble("loyalty_percent"));
+        data.setProductCodePrefix(nz(rs.getString("product_code_prefix")));
         return data;
     }
 
@@ -1241,6 +1258,14 @@ public class AdminService {
     private Long currentBranchId() {
         AppUser user = AppContext.get();
         return user == null ? null : user.getBranchId();
+    }
+
+    private String normalizeProductCodePrefix(String value) {
+        String prefix = nz(value).trim().toUpperCase().replaceAll("[^A-Z0-9]", "");
+        if (prefix.length() > 16) {
+            prefix = prefix.substring(0, 16);
+        }
+        return prefix;
     }
 
     private String normalizeBranchCode(String value) {

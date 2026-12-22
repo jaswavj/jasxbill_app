@@ -5,6 +5,9 @@ let routerBaseUrl = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const appHref = (path: string) => {
   const p = path.startsWith('/') ? path : `/${path}`;
+  if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
+    return `${window.location.pathname}${window.location.search}#${p}`;
+  }
   return `${routerBaseUrl}/#${p}`;
 };
 

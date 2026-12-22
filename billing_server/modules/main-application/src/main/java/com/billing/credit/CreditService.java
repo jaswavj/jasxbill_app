@@ -16,6 +16,8 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -60,11 +62,10 @@ public class CreditService {
         if (term.isEmpty()) {
             return List.of();
         }
-        boolean byPhone = phone != null && !phone.isBlank() || term.chars().allMatch(Character::isDigit);
-        String where = byPhone ? "phone_number LIKE ?" : "name LIKE ?";
+        String like = "%" + term + "%";
         return jdbcTemplate.query(
                 "SELECT id, name, CASE WHEN phone_number = '' OR phone_number IS NULL THEN '-' ELSE phone_number END AS phone_number " +
-                        "FROM customers WHERE is_active = 1 AND " + where + " ORDER BY name LIMIT 10",
+                        "FROM customers WHERE is_active = 1 AND (name LIKE ? OR phone_number LIKE ?) ORDER BY name LIMIT 10",
                 (rs, i) -> {
                     PartySearchData row = new PartySearchData();
                     row.setId(rs.getLong("id"));
@@ -72,7 +73,8 @@ public class CreditService {
                     row.setPhone(rs.getString("phone_number"));
                     return row;
                 },
-                "%" + term + "%"
+                like,
+                like
         );
     }
 
@@ -120,16 +122,22 @@ public class CreditService {
 
         List<TimelineRow> timeline = new ArrayList<>();
         List<TimelineRow> bills = jdbcTemplate.query(
-                "SELECT a.payable, a.paid, a.balance, a.date, a.time, b.user_name, a.bill_display, a.id " +
+                "SELECT a.payable, a.paid, a.balance, IFNULL(a.currentBalance, a.balance) AS currentBalance, " +
+                        "a.date, a.time, b.user_name, a.bill_display, a.id " +
                         "FROM prod_bill a, users b " +
                         "WHERE a.uid = b.id AND a.customerId = ? AND a.is_cancelled = 0 ORDER BY a.id DESC",
                 (rs, i) -> {
+                    double payable = rs.getDouble("payable");
+                    double billedDue = rs.getDouble("balance");
+                    double remaining = rs.getDouble("currentBalance");
                     TimelineRow row = new TimelineRow();
                     row.setType("BILL");
                     row.setDocNo(nz(rs.getString("bill_display")));
-                    row.setAmount(rs.getDouble("payable"));
-                    row.setPaid(rs.getDouble("paid"));
-                    row.setPending(rs.getDouble("balance"));
+                    row.setAmount(payable);
+                    row.setPaid(round3(Math.max(0, payable - remaining)));
+                    row.setPending(remaining);
+                    row.setBalance(billedDue);
+                    row.setCurrentBalance(remaining);
                     row.setDate(asDate(rs.getDate("date")));
                     row.setTime(asTime(rs.getTime("time")));
                     row.setUserName(nz(rs.getString("user_name")));
@@ -186,9 +194,12 @@ public class CreditService {
                     TimelineRow row = new TimelineRow();
                     row.setType("PURCHASE");
                     row.setDocNo((inv.isEmpty() ? "" : inv + "/") + prno);
+                    double purchaseDue = rs.getDouble("balance");
                     row.setAmount(rs.getDouble("net"));
                     row.setPaid(rs.getDouble("paid"));
-                    row.setPending(rs.getDouble("balance"));
+                    row.setPending(purchaseDue);
+                    row.setBalance(purchaseDue);
+                    row.setCurrentBalance(purchaseDue);
                     row.setDate(asDate(rs.getDate("ent_date")));
                     row.setTime(asTime(rs.getTime("ent_time")));
                     row.setUserName(nz(rs.getString("user_name")));
@@ -389,7 +400,80 @@ public class CreditService {
         });
         insertLedger(ledgerType, dueId, customerId, supplierId, payMode, amount, cash, bank, payType, uid);
         jdbcTemplate.update(updateSql, newBalance, partyId);
+        if (customerId != null && customerId > 0) {
+            applyCollectionToBills(customerId, cash, bank, payType, uid);
+        }
         return result("COLLECTION", newBalance, null);
+    }
+
+    private void applyCollectionToBills(Long customerId, double cashPaid, double bankPaid, int payType, Long uid) {
+        double cashLeft = round3(Math.max(0, cashPaid));
+        double bankLeft = round3(Math.max(0, bankPaid));
+        if (cashLeft <= 0.001 && bankLeft <= 0.001) {
+            return;
+        }
+        List<Map<String, Object>> bills = jdbcTemplate.queryForList(
+                "SELECT id, IFNULL(currentBalance, 0) AS due FROM prod_bill " +
+                        "WHERE customerId = ? AND IFNULL(is_cancelled, 0) = 0 AND IFNULL(currentBalance, 0) > 0.001 " +
+                        "ORDER BY date ASC, time ASC, id ASC FOR UPDATE",
+                customerId
+        );
+        for (Map<String, Object> bill : bills) {
+            if (cashLeft <= 0.001 && bankLeft <= 0.001) {
+                break;
+            }
+            long billId = toLong(bill.get("id"));
+            double remaining = round3(toDouble(bill.get("due")));
+            double original = remaining;
+            if (cashLeft > 0.001 && remaining > 0.001) {
+                double apply = round3(Math.min(cashLeft, remaining));
+                double after = round3(Math.max(0, remaining - apply));
+                insertBillCollection(billId, remaining, apply, after, 1, 0, uid);
+                cashLeft = round3(cashLeft - apply);
+                remaining = after;
+            }
+            if (bankLeft > 0.001 && remaining > 0.001) {
+                double apply = round3(Math.min(bankLeft, remaining));
+                double after = round3(Math.max(0, remaining - apply));
+                insertBillCollection(billId, remaining, apply, after, 2, payType, uid);
+                bankLeft = round3(bankLeft - apply);
+                remaining = after;
+            }
+            if (remaining < original - 0.0005) {
+                jdbcTemplate.update(
+                        "UPDATE prod_bill SET currentBalance = ?, is_balance = ? WHERE id = ?",
+                        remaining, remaining > 0.001 ? 1 : 0, billId
+                );
+            }
+        }
+    }
+
+    private void insertBillCollection(long billId, double before, double paid, double after,
+                                      int mode, int bankOption, Long uid) {
+        jdbcTemplate.update(
+                "INSERT INTO prod_bill_due_collection " +
+                        "(bill_id, balance, paid, finalBalance, mode, bankOption, uid, collectDate, collectTime, date, time) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, DATE_FORMAT(NOW(), '%Y-%m-%d'), DATE_FORMAT(NOW(), '%H:%i:%s'), CURRENT_DATE(), CURRENT_TIME())",
+                billId, before, paid, after, mode, bankOption, uid
+        );
+    }
+
+    private long toLong(Object value) {
+        if (value == null) {
+            return 0;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        try {
+            return Long.parseLong(value.toString());
+        } catch (NumberFormatException ex) {
+            return 0;
+        }
+    }
+
+    private double round3(double value) {
+        return BigDecimal.valueOf(value).setScale(3, RoundingMode.HALF_UP).doubleValue();
     }
 
     private Double lockBalance(String sql, Long partyId) {
@@ -491,6 +575,7 @@ public class CreditService {
                 row.setPaid(cash + bank);
                 row.setPending(balance);
             }
+            row.setCurrentBalance(balance);
             row.setDate(asDate(rs.getDate("date")));
             row.setTime(asTime(rs.getTime("time")));
             row.setUserName(nz(rs.getString("user_name")));

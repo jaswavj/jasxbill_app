@@ -10,11 +10,22 @@ import ReportActions from '../account-reports/ReportActions';
 type Hit = { id: number; name: string; code?: string };
 type Sec = { count: number; totalQty: number; totalAmt: number; totalCost?: number; outCount?: number; inCount?: number; totalAdd?: number; totalRemove?: number; rows: any[] };
 
-const productNames = (raw: unknown): string[] => {
+const productHits = (raw: unknown): Hit[] => {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((item) => (typeof item === 'string' ? item : item?.name || item?.productName || ''))
-    .filter((name): name is string => Boolean(name));
+    .map((item): Hit | null => {
+      if (typeof item === 'string') return { id: 0, name: item };
+      if (!item || typeof item !== 'object') return null;
+      const rec = item as { id?: number; code?: string; name?: string; productName?: string };
+      const name = rec.name || rec.productName || '';
+      if (!name && rec.code == null) return null;
+      return {
+        id: Number(rec.id) || 0,
+        code: rec.code != null ? String(rec.code) : undefined,
+        name,
+      };
+    })
+    .filter((h): h is Hit => Boolean(h && (h.name || h.code)));
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -35,7 +46,7 @@ const ProductAnalysisPage: React.FC = () => {
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [term, setTerm] = useState('');
-  const [hits, setHits] = useState<string[]>([]);
+  const [hits, setHits] = useState<Hit[]>([]);
   const [prod, setProd] = useState<Hit | null>(null);
   const [data, setData] = useState<any>(null);
   const [tab, setTab] = useState('sales');
@@ -49,25 +60,27 @@ const ProductAnalysisPage: React.FC = () => {
     timer.current = window.setTimeout(async () => {
       try {
         const res: any = await billingApi.searchProducts(q.trim());
-        setHits(productNames(res?.data));
+        setHits(productHits(res?.data));
       } catch {
         setHits([]);
       }
     }, 250);
   };
 
-  const selectProd = async (name: string) => {
-    setTerm(name);
+  const selectProd = async (hit: Hit) => {
+    setTerm(hit.code ? `${hit.code} — ${hit.name}` : hit.name);
     setHits([]);
     try {
-      const res: any = await billingApi.productByName(name);
+      const res: any = hit.code
+        ? await billingApi.productByCode(hit.code)
+        : await billingApi.productByName(hit.name);
       const p = res?.data;
       if (!p?.id) {
         toast.warning('Product not found.');
         setProd(null);
         return;
       }
-      setProd({ id: p.id, name: p.name || name, code: p.code });
+      setProd({ id: p.id, name: p.name || hit.name, code: p.code || hit.code });
     } catch {
       setProd(null);
       toast.error('Could not load product');
@@ -96,8 +109,10 @@ const ProductAnalysisPage: React.FC = () => {
             <input className="mst-inp" value={term} placeholder="Type name or code…" onChange={(e) => searchProd(e.target.value)} />
             {hits.length > 0 && (
               <ul className="crd-dropdown">
-                {hits.map((name) => (
-                  <li key={name} onClick={() => { void selectProd(name); }}>{name}</li>
+                {hits.map((hit, i) => (
+                  <li key={hit.id || `${hit.code}-${hit.name}-${i}`} onClick={() => { void selectProd(hit); }}>
+                    {hit.code ? `${hit.code} — ${hit.name}` : hit.name}
+                  </li>
                 ))}
               </ul>
             )}
@@ -124,7 +139,7 @@ const ProductAnalysisPage: React.FC = () => {
       </div>
       {data && prod && (
         <>
-          <div className="mst-note" style={{ marginBottom: 10 }}><strong>{prod.name}</strong> · {from} — {to}</div>
+          <div className="mst-note" style={{ marginBottom: 10 }}><strong>{prod.code ? `${prod.code} — ${prod.name}` : prod.name}</strong> · {from} — {to}</div>
           <div className="st-kpis" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
             <div className="mst-card crd-stat"><div className="crd-stat-l">Sales</div><div className="crd-stat-v">₹ {n(sec('sales').totalAmt)}</div><div className="mst-note">{sec('sales').count} / qty {n(sec('sales').totalQty)}</div></div>
             <div className="mst-card crd-stat"><div className="crd-stat-l">Purchase</div><div className="crd-stat-v">₹ {n(sec('purchase').totalAmt)}</div><div className="mst-note">{sec('purchase').count} / qty {n(sec('purchase').totalQty)}</div></div>

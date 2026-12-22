@@ -78,9 +78,14 @@ public class MasterService {
             var company = adminService.company();
             data.setIsTax(company.getIsTax() != null && company.getIsTax() == 1 ? 1 : 0);
             data.setIsEnableCommission(company.getIsEnableCommission() != null && company.getIsEnableCommission() == 1 ? 1 : 0);
+            String prefix = company.getProductCodePrefix() == null ? "" : company.getProductCodePrefix().trim();
+            data.setProductCodePrefix(prefix);
+            data.setNextProductCode(nextProductCode(prefix));
         } catch (Exception ignored) {
             data.setIsTax(1);
             data.setIsEnableCommission(1);
+            data.setProductCodePrefix("");
+            data.setNextProductCode(nextProductCode(""));
         }
         return data;
     }
@@ -378,7 +383,10 @@ public class MasterService {
         if (request.getId() != null && request.getId() > 0) {
             BranchScope.requireOwned(jdbcTemplate, "prod_product", request.getId(), "Product not found");
         }
-        String code = request.getCode() == null || request.getCode().isBlank() ? "0" : request.getCode().trim();
+        boolean isNew = request.getId() == null || request.getId() <= 0;
+        String code = isNew
+                ? nextProductCode(companyProductCodePrefix())
+                : (request.getCode() == null || request.getCode().isBlank() ? "0" : request.getCode().trim());
         double costValue = nz(request.getCost());
         double mrpValue = nz(request.getMrp());
         double commissionValue = nz(request.getCommission());
@@ -538,10 +546,23 @@ public class MasterService {
             qty = qty.multiply(BigDecimal.valueOf(convertion));
         }
 
+        BigDecimal currentStock = jdbcTemplate.query(
+                "SELECT stock FROM prod_batch WHERE id = ? FOR UPDATE",
+                rs -> rs.next() ? rs.getBigDecimal(1) : BigDecimal.ZERO,
+                request.getBatchId()
+        );
+        if (currentStock == null) {
+            currentStock = BigDecimal.ZERO;
+        }
+        if (type != 1 && qty.compareTo(currentStock) > 0) {
+            throw new RuntimeException("Cannot remove more than current stock ("
+                    + currentStock.stripTrailingZeros().toPlainString() + ")");
+        }
+
         if (type == 1) {
             jdbcTemplate.update("UPDATE prod_batch SET stock = stock + ? WHERE id = ?", qty, request.getBatchId());
         } else {
-            jdbcTemplate.update("UPDATE prod_batch SET stock = stock - ? WHERE id = ?", qty, request.getBatchId());
+            jdbcTemplate.update("UPDATE prod_batch SET stock = GREATEST(0, stock - ?) WHERE id = ?", qty, request.getBatchId());
         }
         BigDecimal stockNow = jdbcTemplate.query(
                 "SELECT stock FROM prod_batch WHERE id = ?",
@@ -830,6 +851,44 @@ public class MasterService {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    private String companyProductCodePrefix() {
+        try {
+            String prefix = adminService.company().getProductCodePrefix();
+            return prefix == null ? "" : prefix.trim().toUpperCase();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private String nextProductCode(String prefix) {
+        String pre = prefix == null ? "" : prefix.trim().toUpperCase();
+        int start = pre.length() + 1;
+        Integer max = jdbcTemplate.query(
+                "SELECT MAX(CAST(SUBSTRING(code, ?) AS UNSIGNED)) FROM prod_product " +
+                        "WHERE code LIKE ? AND SUBSTRING(code, ?) REGEXP '^[0-9]+$' " + BranchScope.and(),
+                rs -> rs.next() && rs.getObject(1) != null ? rs.getInt(1) : 0,
+                start,
+                pre + "%",
+                start
+        );
+        int next = (max == null ? 0 : max) + 1;
+        String code = pre + String.format("%03d", next);
+        while (productCodeExists(code)) {
+            next++;
+            code = pre + String.format("%03d", next);
+        }
+        return code;
+    }
+
+    private boolean productCodeExists(String code) {
+        Integer n = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM prod_product WHERE code = ?" + BranchScope.and(),
+                Integer.class,
+                code
+        );
+        return n != null && n > 0;
     }
 
     private String requiredName(String name, String message) {

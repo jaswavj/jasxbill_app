@@ -22,6 +22,8 @@ type TimelineRow = {
   amount: number | null;
   paid: number | null;
   pending: number | null;
+  balance: number | null;
+  currentBalance: number | null;
   date: string;
   time: string;
   userName: string;
@@ -54,6 +56,7 @@ export const CreditIndex: React.FC<{ kind: PartyKind }> = ({ kind }) => {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<SearchHit | null>(null);
   const [dueOpen, setDueOpen] = useState(false);
+  const [dueFilter, setDueFilter] = useState('');
   const timer = useRef<number | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -90,11 +93,7 @@ export const CreditIndex: React.FC<{ kind: PartyKind }> = ({ kind }) => {
     timer.current = window.setTimeout(async () => {
       try {
         const q = value.trim();
-        const res = isCustomer
-          ? /^\d+$/.test(q)
-            ? await creditApi.searchCustomers(undefined, q)
-            : await creditApi.searchCustomers(q)
-          : await creditApi.searchSuppliers(q);
+        const res = isCustomer ? await creditApi.searchCustomers(q) : await creditApi.searchSuppliers(q);
         setHits(creditData<SearchHit[]>(res) || []);
         setOpen(true);
       } catch (err) {
@@ -109,6 +108,27 @@ export const CreditIndex: React.FC<{ kind: PartyKind }> = ({ kind }) => {
 
   const totals = summary?.totals;
   const party = isCustomer ? 'Customer' : 'Supplier';
+  const dueList = useMemo(() => {
+    const list = summary?.dueList || [];
+    const q = dueFilter.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((row) =>
+      row.name.toLowerCase().includes(q) || (row.phone || '').replace(/\s/g, '').includes(q.replace(/\s/g, ''))
+    );
+  }, [summary, dueFilter]);
+  const dueCount = summary?.dueList.length || 0;
+  const initials = (name: string) =>
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0])
+      .join('')
+      .toUpperCase();
+  const openDue = () => {
+    setDueFilter('');
+    setDueOpen(true);
+  };
 
   return (
     <div className="mst-page crd-narrow crd-index">
@@ -121,7 +141,7 @@ export const CreditIndex: React.FC<{ kind: PartyKind }> = ({ kind }) => {
           <div className="crd-stat-l">Due {isCustomer ? 'Customers' : 'Suppliers'}</div>
           <div className="crd-stat-v">{totals?.dueCount ?? 0}</div>
         </div>
-        <div className="mst-card crd-stat clickable" onClick={() => setDueOpen(true)}>
+        <div className="mst-card crd-stat clickable" onClick={openDue}>
           <div className="crd-stat-l">Total Due</div>
           <div className={`crd-stat-v ${(totals?.totalDue || 0) > 0 ? 'due' : 'ok'}`}>{money(totals?.totalDue || 0)}</div>
         </div>
@@ -183,44 +203,49 @@ export const CreditIndex: React.FC<{ kind: PartyKind }> = ({ kind }) => {
 
       {dueOpen && (
         <div className="crd-modal" onClick={() => setDueOpen(false)}>
-          <div className="crd-modal-box" onClick={(e) => e.stopPropagation()}>
-            <div className="crd-modal-h">
+          <div className="crd-due-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="crd-due-head">
               <div>
-                <div style={{ fontWeight: 800 }}>
-                  <i className="fas fa-exclamation-triangle" style={{ color: '#dc2626', marginRight: 8 }} />
-                  {isCustomer ? 'Customers' : 'Suppliers'} with Due
-                </div>
-                <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>
-                  {summary?.dueList.length || 0} {party.toLowerCase()}{(summary?.dueList.length || 0) !== 1 ? 's' : ''} | Total: {money(totals?.totalDue || 0)}
+                <div className="bdm-kicker">Outstanding dues</div>
+                <h4 className="bdm-no">{isCustomer ? 'Customers with Due' : 'Suppliers with Due'}</h4>
+                <div className="bdm-sub">
+                  {dueCount} {party.toLowerCase()}{dueCount !== 1 ? 's' : ''} · click a name to open the account
                 </div>
               </div>
-              <button className="mst-icon-btn" type="button" onClick={() => setDueOpen(false)}>&times;</button>
+              <div className="bdm-head-acts">
+                <span className="bdm-chip due">{money(totals?.totalDue || 0)}</span>
+                <button className="mst-btn mst-btn-outline" type="button" onClick={() => setDueOpen(false)}>Close</button>
+              </div>
             </div>
-            <div className="crd-modal-body">
-              <table className="mst-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>{party}</th>
-                    <th>Phone</th>
-                    <th className="num">Due</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(summary?.dueList || []).length === 0 ? (
-                    <tr><td colSpan={4} className="mst-empty">No outstanding dues.</td></tr>
-                  ) : (
-                    summary!.dueList.map((row, i) => (
-                      <tr key={row.id} className="crd-due-row" onClick={() => openAccount(row.id)}>
-                        <td>{i + 1}</td>
-                        <td style={{ fontWeight: 700 }}>{row.name}</td>
-                        <td>{row.phone}</td>
-                        <td className="num" style={{ color: '#dc2626', fontWeight: 800 }}>{money(row.balance)}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            <div className="crd-due-filter">
+              <i className="fas fa-search" />
+              <input
+                className="mst-inp"
+                autoFocus
+                placeholder={`Search ${party.toLowerCase()} name or phone…`}
+                value={dueFilter}
+                onChange={(e) => setDueFilter(e.target.value)}
+              />
+            </div>
+            <div className="crd-due-list">
+              {dueList.length === 0 ? (
+                <div className="mst-empty">{dueFilter.trim() ? 'No matching dues.' : 'No outstanding dues.'}</div>
+              ) : (
+                dueList.map((row) => (
+                  <button key={row.id} type="button" className="crd-due-item" onClick={() => openAccount(row.id)}>
+                    <span className="crd-due-avatar">{initials(row.name) || party[0]}</span>
+                    <span className="crd-due-info">
+                      <strong>{row.name}</strong>
+                      <em>{row.phone && row.phone !== '-' ? row.phone : 'No phone'}</em>
+                    </span>
+                    <span className="crd-due-amt">
+                      <em>Due</em>
+                      <b>{money(row.balance)}</b>
+                    </span>
+                    <i className="fas fa-chevron-right crd-due-go" />
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -429,17 +454,27 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
           <div className="mst-card">
             <div className="mst-card-h">Transactions</div>
             <div className="mst-table-wrap">
-              <table className="mst-table">
+              <table className="mst-table crd-txn-table">
+                <colgroup>
+                  <col className="crd-col-sno" />
+                  <col className="crd-col-type" />
+                  <col className="crd-col-doc" />
+                  <col className="crd-col-amt" />
+                  <col className="crd-col-amt" />
+                  <col className="crd-col-amt" />
+                  <col className="crd-col-amt" />
+                  <col className="crd-col-date" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>#</th>
                     <th>Type</th>
                     <th>{isCustomer ? 'Bill No' : 'GRN No'}</th>
-                    <th className="num">Payable / Amt</th>
+                    <th className="num">Payable</th>
                     <th className="num">Paid</th>
-                    <th className="num">Pending</th>
+                    <th className="num">Balance</th>
+                    <th className="num">Current Balance</th>
                     <th>Date / Time</th>
-                    <th>{isCustomer ? 'Biller' : 'User'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -448,7 +483,8 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
                   ) : (
                     account.timeline.map((row, i) => {
                       const type = (row.type || '').toUpperCase();
-                      const pending = row.pending || 0;
+                      const pending = row.currentBalance ?? row.pending ?? 0;
+                      const billedDue = row.balance;
                       const hasPend = (type === 'BILL' || type === 'PURCHASE') && pending > 0.005;
                       const rowClass =
                         type === 'RETURN' ? 'crd-row-return'
@@ -498,14 +534,14 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
                           </td>
                           <td className="num">{num(row.amount)}</td>
                           <td className="num">{num(row.paid)}</td>
+                          <td className="num">{num(billedDue)}</td>
                           <td className="num" style={{ color: hasPend || (type === 'OLD_DUE') || pending > 0 ? '#dc2626' : '#16a34a', fontWeight: 700 }}>
-                            {num(row.pending)}
+                            {num(row.currentBalance ?? row.pending)}
                           </td>
                           <td style={{ whiteSpace: 'nowrap' }}>
                             {row.date}
                             {row.time ? <><br /><span style={{ fontSize: 10, opacity: 0.6 }}>{row.time}</span></> : null}
                           </td>
-                          <td>{row.userName}</td>
                         </tr>
                       );
                     })

@@ -6,6 +6,7 @@ import com.billing.admin.dto.CompanyDetailsData;
 import com.billing.common.JdbcPageHelper;
 import com.billing.core.pagination.PageResult;
 import com.billing.master.dto.NamedItemData;
+import com.billing.master.dto.ProductOptionData;
 import com.billing.pos.dto.BillingMenuData;
 import com.billing.pos.dto.BillingOptionsData;
 import com.billing.pos.dto.CustomerData;
@@ -145,22 +146,32 @@ public class BillingReadService {
         return data;
     }
 
-    public List<String> searchProductNames(String term) {
+    public List<ProductOptionData> searchProductNames(String term) {
         String like = "%" + term + "%";
         return jdbcTemplate.query(
-                "SELECT name FROM prod_product WHERE is_active = 1 " + BranchScope.and() +
+                "SELECT id, name, CAST(code AS CHAR) AS code FROM prod_product WHERE is_active = 1 " + BranchScope.and() +
                         "AND (name LIKE ? OR CAST(code AS CHAR) LIKE ?) " +
-                        "ORDER BY CASE WHEN CAST(code AS CHAR) = ? THEN 0 WHEN CAST(code AS CHAR) LIKE ? THEN 1 ELSE 2 END, name LIMIT 20",
-                (rs, i) -> rs.getString("name"),
-                like, like, term, term + "%"
+                        "ORDER BY CASE WHEN CAST(code AS CHAR) = ? THEN 0 WHEN CAST(code AS CHAR) LIKE ? THEN 1 " +
+                        "WHEN name = ? THEN 2 ELSE 3 END, name LIMIT 20",
+                (rs, i) -> {
+                    ProductOptionData row = new ProductOptionData();
+                    row.setId(rs.getLong("id"));
+                    row.setName(rs.getString("name"));
+                    row.setCode(rs.getString("code"));
+                    return row;
+                },
+                like, like, term, term + "%", term
         );
     }
 
     public ProductLookupData findProductByCode(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
         List<ProductLookupData> rows = jdbcTemplate.query(
-                productLookupSql("a.code = ?"),
+                productLookupSql("CAST(a.code AS CHAR) = ? AND a.is_active = 1"),
                 this::mapProduct,
-                code
+                code.trim()
         );
         return rows.isEmpty() ? null : withStock(rows.get(0));
     }
@@ -479,8 +490,10 @@ public class BillingReadService {
                         "b.payable, b.paid, b.balance, b.paymentMode, b.paymentType, b.is_tax_bill, " +
                         "IFNULL(b.currentBalance, 0) AS bill_due, IFNULL(b.oldBalance, 0) AS old_balance, " +
                         "IFNULL(b.customerId, 0) AS customer_id, " +
-                        "c.name AS cust_name, c.phone_number, c.address, c.gstin " +
+                        "c.name AS cust_name, c.phone_number, c.address, c.gstin, " +
+                        "CASE WHEN IFNULL(u.fullName, '') = '' THEN u.user_name ELSE u.fullName END AS biller_name " +
                         "FROM prod_bill b LEFT JOIN customers c ON c.id = b.customerId " +
+                        "LEFT JOIN users u ON u.id = b.uid " +
                         "WHERE b.bill_display = ? AND b.is_cancelled = 0",
                 (rs, i) -> {
                     PrintBillData data = new PrintBillData();
@@ -492,6 +505,7 @@ public class BillingReadService {
                     data.setCustomerPhone(phone.isEmpty() ? nz(rs.getString("cusPhn")) : phone);
                     data.setCustomerAddress(nz(rs.getString("address")));
                     data.setCustomerGstin(nz(rs.getString("gstin")));
+                    data.setBillerName(nz(rs.getString("biller_name")));
                     data.setDate(String.valueOf(rs.getDate("DATE")));
                     data.setTime(String.valueOf(rs.getTime("TIME")));
                     data.setPriceTotal(rs.getDouble("total"));
@@ -503,6 +517,7 @@ public class BillingReadService {
                     data.setPayable(rs.getDouble("payable"));
                     data.setPaid(rs.getDouble("paid"));
                     data.setBalance(rs.getDouble("balance"));
+                    data.setCurrentBalance(rs.getDouble("bill_due"));
                     data.setOldBalance(rs.getDouble("old_balance"));
                     data.setFinalBalance(rs.getDouble("old_balance") + rs.getDouble("bill_due"));
                     data.setPaymentMode(rs.getInt("paymentMode"));

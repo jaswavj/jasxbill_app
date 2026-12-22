@@ -18,7 +18,12 @@ type StockRow = {
   convertionCalculation: number;
 };
 
-const REASONS = ['Broken', 'Expired', 'Damaged in Transit', 'Quality Issue', 'Office Use', 'Sample/Demo', 'Staff Use', 'Testing', 'Other'];
+const ACTIONS = [
+  { id: '1', label: 'Add Stock', hint: 'Increase quantity', icon: 'fas fa-plus', kind: 'add' as const },
+  { id: '2', label: 'Remove Stock', hint: 'Decrease quantity', icon: 'fas fa-minus', kind: 'out' as const },
+];
+
+const n3 = (v: number) => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
 const StockPage: React.FC = () => {
   const heads = useHeadings();
@@ -28,8 +33,7 @@ const StockPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<StockRow | null>(null);
   const [type, setType] = useState('');
-  const [qty, setQty] = useState('0.00');
-  const [reasonCategory, setReasonCategory] = useState('');
+  const [qty, setQty] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -51,13 +55,31 @@ const StockPage: React.FC = () => {
     refresh(page);
   }, [page, search]);
 
-  const displayStock = useMemo(() => {
-    if (!selected) return '';
-    if (selected.convertionCalculation > 0 && selected.convertionUnit) {
-      return `${(selected.stock / selected.convertionCalculation).toFixed(3)} ${selected.convertionUnit}`;
-    }
-    return `${selected.stock} ${selected.unitName || ''}`.trim();
+  const available = useMemo(() => {
+    if (!selected) return 0;
+    if (selected.convertionCalculation > 0) return selected.stock / selected.convertionCalculation;
+    return Number(selected.stock || 0);
   }, [selected]);
+
+  const unitLabel = selected
+    ? (selected.convertionCalculation > 0 && selected.convertionUnit ? selected.convertionUnit : selected.unitName) || ''
+    : '';
+
+  const isOut = type === '2';
+  const qtyNum = Number(qty) || 0;
+  const overRemove = isOut && qtyNum > available + 0.0005;
+  const afterStock = type === '1'
+    ? available + qtyNum
+    : isOut
+      ? Math.max(0, available - qtyNum)
+      : available;
+
+  const pick = (row: StockRow) => {
+    setSelected(row);
+    setType('');
+    setQty('');
+    setReason('');
+  };
 
   const onAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,8 +91,12 @@ const StockPage: React.FC = () => {
       toast.warning('Choose the type');
       return;
     }
-    if (Number(qty) <= 0) {
+    if (qtyNum <= 0) {
       toast.warning('Quantity must be greater than 0');
+      return;
+    }
+    if (overRemove) {
+      toast.warning(`Cannot remove more than current stock (${n3(available)} ${unitLabel})`);
       return;
     }
     if (!reason.trim()) {
@@ -83,15 +109,13 @@ const StockPage: React.FC = () => {
         productId: selected.id,
         batchId: selected.batchId,
         type: Number(type),
-        quantity: Number(qty),
+        quantity: qtyNum,
         reason: reason.trim(),
-        reasonCategory,
       });
       toast.success('Stock updated');
       setType('');
-      setQty('0.00');
+      setQty('');
       setReason('');
-      setReasonCategory('');
       setSelected(null);
       await refresh();
     } catch (err) {
@@ -101,93 +125,139 @@ const StockPage: React.FC = () => {
     }
   };
 
-  const showReasonCat = type === '3' || type === '4';
-
   return (
     <div className="mst-page">
       <h2 className="mst-title">
-        <i className="fas fa-warehouse" /> Stock Management
+        <i className="fas fa-sliders-h" /> Stock Adjustment
       </h2>
-      {selected && (
-        <div className="mst-card" style={{ marginBottom: 12 }}>
-          <div className="mst-card-h">Adjust Stock — {selected.name}</div>
-          <form className="mst-card-b mst-form" onSubmit={onAdjust}>
-            <div className="mst-fg">
-              <label>Product Name</label>
-              <input className="mst-inp" value={selected.name} disabled />
+      <div className={`sa-layout${selected ? ' has-panel' : ''}`}>
+        {!selected && (
+        <div className="mst-card sa-list">
+          <div className="mst-card-h">
+            <span>{heads.head3} List</span>
+            <div className="mst-search">
+              <i className="fas fa-search" />
+              <input className="mst-inp" placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
-            <div className="mst-fg">
-              <label>Action Type</label>
-              <select className="mst-sel" value={type} onChange={(e) => setType(e.target.value)}>
-                <option value="">Choose The Type</option>
-                <option value="1">Stock Add</option>
-                <option value="2">Stock Remove</option>
-                <option value="3">Damage</option>
-                <option value="4">Internal Use</option>
-              </select>
+          </div>
+          <div className="mst-table-wrap">
+            <table className="mst-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Name</th>
+                  <th>Code</th>
+                  <th>{heads.head1}</th>
+                  <th>{heads.head2}</th>
+                  <th className="num">Current Stock</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr><td colSpan={6} className="mst-empty">No products found.</td></tr>
+                ) : rows.map((row, i) => {
+                  const on = selected?.id === row.id;
+                  const conv = Number(row.convertionCalculation || 0);
+                  const shown = conv > 0 ? row.stock / conv : Number(row.stock || 0);
+                  const unit = conv > 0 && row.convertionUnit ? row.convertionUnit : row.unitName;
+                  return (
+                    <tr
+                      key={row.id}
+                      className={`mst-click-row${on ? ' sa-row-on' : ''}`}
+                      onClick={() => pick(row)}
+                    >
+                      <td>{page * DEFAULT_PAGE_SIZE + i + 1}</td>
+                      <td style={{ fontWeight: 700 }}>{row.name}</td>
+                      <td>{row.code}</td>
+                      <td>{row.categoryName}</td>
+                      <td>{row.brandName}</td>
+                      <td className="num">
+                        <span className={`sa-stock-pill${shown <= 0.0005 ? ' zero' : ''}`}>{n3(shown)}{unit ? ` ${unit}` : ''}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <ListPagination page={page} size={DEFAULT_PAGE_SIZE} total={total} onChange={setPage} />
+        </div>
+        )}
+
+        {selected && (
+          <form className="mst-card sa-panel" onSubmit={onAdjust}>
+            <div className="mst-card-h">
+              <span>Adjust Stock</span>
+              <button className="mst-btn mst-btn-outline" type="button" onClick={() => setSelected(null)}>
+                <i className="fas fa-arrow-left" /> Back to list
+              </button>
             </div>
-            <div className="mst-fg">
-              <label>Quantity{selected.unitName ? ` (${selected.unitName})` : ''}</label>
-              <input className="mst-inp" type="number" step="0.01" min="0" value={qty} onChange={(e) => setQty(e.target.value)} />
-              <span className="mst-note">Current stock: {displayStock}</span>
-            </div>
-            {showReasonCat && (
-              <div className="mst-fg">
-                <label>Reason Category</label>
-                <select className="mst-sel" value={reasonCategory} onChange={(e) => setReasonCategory(e.target.value)}>
-                  <option value="">-- Select Category --</option>
-                  {REASONS.map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
+            <div className="mst-card-b">
+              <div className="sa-prod">
+                <div>
+                  <div className="sa-prod-name">{selected.name}</div>
+                  <div className="sa-prod-meta">{selected.code} · {selected.categoryName} · {selected.brandName}</div>
+                </div>
               </div>
-            )}
-            <div className="mst-fg span-2">
-              <label>Reason/Notes</label>
-              <textarea className="mst-area" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Type the reason for edit stock" />
-            </div>
-            <div className="mst-actions">
-              <button className="mst-btn mst-btn-primary" disabled={busy} type="submit">Update</button>
-              <button className="mst-btn mst-btn-outline" type="button" onClick={() => setSelected(null)}>Cancel</button>
+              <div className={`sa-now${available <= 0.0005 ? ' zero' : ''}`}>
+                <span>Current stock</span>
+                <strong>{n3(available)}</strong>
+                <em>{unitLabel || 'units'}</em>
+              </div>
+              <div className="mst-fg" style={{ marginTop: 14 }}>
+                <label>Action Type</label>
+                <div className="sa-actions">
+                  {ACTIONS.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      className={`sa-act ${a.kind}${type === a.id ? ' on' : ''}`}
+                      onClick={() => setType(a.id)}
+                    >
+                      <span className="sa-act-ico"><i className={a.icon} /></span>
+                      <b>{a.label}</b>
+                      <em>{a.hint}</em>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mst-fg">
+                <label>Quantity{unitLabel ? ` (${unitLabel})` : ''}</label>
+                <input
+                  className={`mst-inp${overRemove ? ' sa-qty-bad' : ''}`}
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  max={isOut ? available : undefined}
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                />
+                {isOut && (
+                  <div className={`mst-note${overRemove ? ' sa-err' : ''}`}>
+                    {overRemove
+                      ? `Cannot remove more than ${n3(available)} ${unitLabel}`
+                      : `Maximum removable: ${n3(available)} ${unitLabel}`}
+                  </div>
+                )}
+              </div>
+              <div className="mst-fg">
+                <label>Reason / Notes</label>
+                <textarea className="mst-area" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this stock being adjusted?" />
+              </div>
+              {type && qtyNum > 0 && !overRemove && (
+                <div className="sa-preview">
+                  After this update: <strong>{n3(afterStock)} {unitLabel}</strong>
+                </div>
+              )}
+              <div className="mst-actions">
+                <button className="mst-btn mst-btn-primary" disabled={busy || overRemove} type="submit">
+                  {busy ? 'Saving…' : 'Update Stock'}
+                </button>
+                <button className="mst-btn mst-btn-outline" type="button" onClick={() => setSelected(null)}>Cancel</button>
+              </div>
             </div>
           </form>
-        </div>
-      )}
-      <div className="mst-card">
-        <div className="mst-card-h">
-          <span>{heads.head3} List</span>
-          <div className="mst-search">
-            <i className="fas fa-search" />
-            <input className="mst-inp" placeholder="Search products..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-        </div>
-        <div className="mst-table-wrap">
-          <table className="mst-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Name</th>
-                <th>Code</th>
-                <th>{heads.head1}</th>
-                <th>{heads.head2}</th>
-                <th className="num">Stock</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, i) => (
-                <tr key={row.id} onClick={() => setSelected(row)} style={{ cursor: 'pointer' }}>
-                  <td>{page * DEFAULT_PAGE_SIZE + i + 1}</td>
-                  <td>{row.name}</td>
-                  <td>{row.code}</td>
-                  <td>{row.categoryName}</td>
-                  <td>{row.brandName}</td>
-                  <td className="num">{Number(row.stock || 0).toFixed(3)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <ListPagination page={page} size={DEFAULT_PAGE_SIZE} total={total} onChange={setPage} />
+        )}
       </div>
     </div>
   );

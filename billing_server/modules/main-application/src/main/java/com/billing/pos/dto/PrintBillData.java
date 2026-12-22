@@ -13,6 +13,7 @@ public class PrintBillData {
     private String customerPhone;
     private String customerAddress;
     private String customerGstin;
+    private String billerName;
     private String date;
     private String time;
     private Double priceTotal;
@@ -24,6 +25,7 @@ public class PrintBillData {
     private Double payable;
     private Double paid;
     private Double balance;
+    private Double currentBalance;
     private Double oldBalance;
     private Double finalBalance;
     private Double cashPaid;

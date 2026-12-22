@@ -9,6 +9,8 @@ public class TimelineRow {
     private Double amount;
     private Double paid;
     private Double pending;
+    private Double balance;
+    private Double currentBalance;
     private String date;
     private String time;
     private String userName;

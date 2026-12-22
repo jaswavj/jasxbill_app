@@ -20,6 +20,7 @@ import com.billing.branch.BranchScope;
 import com.billing.common.JdbcPageHelper;
 import com.billing.core.pagination.PageResult;
 import com.billing.master.dto.NamedItemData;
+import com.billing.master.dto.ProductOptionData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -148,14 +149,21 @@ public class InventoryService {
         return "GRN-" + (next == null ? 1 : next);
     }
 
-    public List<String> searchProductNames(String term) {
+    public List<ProductOptionData> searchProductNames(String term) {
         String like = "%" + term + "%";
         return jdbcTemplate.query(
-                "SELECT name FROM prod_product WHERE is_active = 1 " + BranchScope.and() +
+                "SELECT id, name, CAST(code AS CHAR) AS code FROM prod_product WHERE is_active = 1 " + BranchScope.and() +
                         "AND (name LIKE ? OR CAST(code AS CHAR) LIKE ?) " +
-                        "ORDER BY CASE WHEN CAST(code AS CHAR) = ? THEN 0 WHEN CAST(code AS CHAR) LIKE ? THEN 1 ELSE 2 END, name LIMIT 20",
-                (rs, i) -> rs.getString(1),
-                like, like, term, term + "%"
+                        "ORDER BY CASE WHEN CAST(code AS CHAR) = ? THEN 0 WHEN CAST(code AS CHAR) LIKE ? THEN 1 " +
+                        "WHEN name = ? THEN 2 ELSE 3 END, name LIMIT 20",
+                (rs, i) -> {
+                    ProductOptionData row = new ProductOptionData();
+                    row.setId(rs.getLong("id"));
+                    row.setName(rs.getString("name"));
+                    row.setCode(rs.getString("code"));
+                    return row;
+                },
+                like, like, term, term + "%", term
         );
     }
 

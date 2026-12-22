@@ -26,6 +26,7 @@ const empty = {
   isEnableCommission: 1,
   isLoyalty: 0,
   loyaltyPercent: 0,
+  productCodePrefix: '',
 };
 
 const CompanyDetailsPage: React.FC = () => {
@@ -54,6 +55,7 @@ const CompanyDetailsPage: React.FC = () => {
           isEnableCommission: data.isEnableCommission === 0 ? 0 : 1,
           isLoyalty: data.isLoyalty === 1 ? 1 : 0,
           loyaltyPercent: Number(data.loyaltyPercent) || 0,
+          productCodePrefix: String(data.productCodePrefix || '').toUpperCase(),
         });
       })
       .catch((err) => toast.error(adminError(err, 'Could not load company details')));
@@ -65,11 +67,11 @@ const CompanyDetailsPage: React.FC = () => {
       toast.warning('Please fill all required fields');
       return;
     }
-    if (form.printType === 1 && !form.printerName.trim()) {
+    if (isAdmin && form.printType === 1 && !form.printerName.trim()) {
       toast.warning('Printer name is required for thermal printing');
       return;
     }
-    if (form.gstin && form.gstin.trim().length !== 15) {
+    if (isAdmin && form.gstin && form.gstin.trim().length !== 15) {
       toast.warning('GSTIN must be 15 characters');
       return;
     }
@@ -95,6 +97,7 @@ const CompanyDetailsPage: React.FC = () => {
         isEnableCommission: form.isEnableCommission === 1 ? 1 : 0,
         isLoyalty: form.isLoyalty === 1 ? 1 : 0,
         loyaltyPercent: form.isLoyalty === 1 ? Number(form.loyaltyPercent) || 0 : Number(form.loyaltyPercent) || 0,
+        productCodePrefix: form.productCodePrefix.trim().toUpperCase(),
       });
       toast.success('Company details saved');
     } catch (err) {
@@ -107,9 +110,10 @@ const CompanyDetailsPage: React.FC = () => {
   return (
     <div className="mst-page">
       <h2 className="mst-title"><i className="fas fa-building" /> Company Details</h2>
+      <form onSubmit={onSubmit}>
       <div className="mst-card usr-narrow" style={{ maxWidth: 700 }}>
         <div className="mst-card-h">Shop Settings</div>
-        <form className="mst-card-b mst-form one-col" onSubmit={onSubmit}>
+        <div className="mst-card-b mst-form one-col">
           <div className="mst-fg">
             <label>Branch Code <span className="req">*</span></label>
             <input className="mst-inp" value={form.branchCode} onChange={(e) => setForm({ ...form, branchCode: e.target.value })} placeholder="MAIN" />
@@ -122,6 +126,42 @@ const CompanyDetailsPage: React.FC = () => {
           <div className="mst-fg">
             <label>Address & Phone Number <span className="req">*</span></label>
             <textarea className="mst-area" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+          </div>
+          <div className="mst-fg">
+            <label>Bank Details</label>
+            <textarea className="mst-area" value={form.bankDetails} onChange={(e) => setForm({ ...form, bankDetails: e.target.value })} placeholder="Account Name, Account No, IFSC, Bank, Branch" />
+          </div>
+          <label className="mst-check">
+            <input
+              type="checkbox"
+              checked={form.isEditablePrice === 1}
+              onChange={(e) => setForm({ ...form, isEditablePrice: e.target.checked ? 1 : 0 })}
+            />
+            Editable price in billing
+          </label>
+          <div className="mst-note" style={{ marginTop: -6 }}>If checked, billing price can be changed. If unchecked, price is read-only.</div>
+          <div className="mst-actions">
+            <button className="mst-btn mst-btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save Details'}</button>
+          </div>
+        </div>
+      </div>
+
+      {isAdmin && (
+      <div className="mst-card usr-narrow" style={{ maxWidth: 700, marginTop: 16 }}>
+        <div className="mst-card-h">Admin Settings</div>
+        <div className="mst-card-b mst-form one-col">
+          <div className="mst-fg">
+            <label>Product Code Prefix</label>
+            <input
+              className="mst-inp"
+              maxLength={16}
+              value={form.productCodePrefix}
+              onChange={(e) => setForm({ ...form, productCodePrefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
+              placeholder="JAS"
+            />
+            <div className="mst-note">
+              Used when adding a product. Example: JAS creates JAS001, JAS002, …
+            </div>
           </div>
           <label className="mst-check">
             <input
@@ -179,10 +219,6 @@ const CompanyDetailsPage: React.FC = () => {
             </div>
           )}
           <div className="mst-fg">
-            <label>Bank Details</label>
-            <textarea className="mst-area" value={form.bankDetails} onChange={(e) => setForm({ ...form, bankDetails: e.target.value })} placeholder="Account Name, Account No, IFSC, Bank, Branch" />
-          </div>
-          <div className="mst-fg">
             <label>Billing Type <span className="req">*</span></label>
             <select className="mst-sel" value={form.billingType} onChange={(e) => setForm({ ...form, billingType: Number(e.target.value) })}>
               <option value={1}>Type</option>
@@ -190,15 +226,6 @@ const CompanyDetailsPage: React.FC = () => {
             </select>
             <div className="mst-note">Type uses barcode/search. Select shows categories and products like a cafe menu.</div>
           </div>
-          <label className="mst-check">
-            <input
-              type="checkbox"
-              checked={form.isEditablePrice === 1}
-              onChange={(e) => setForm({ ...form, isEditablePrice: e.target.checked ? 1 : 0 })}
-            />
-            Editable price in billing
-          </label>
-          <div className="mst-note" style={{ marginTop: -6 }}>If checked, billing price can be changed. If unchecked, price is read-only.</div>
           <div className="mst-fg">
             <label>Print Format <span className="req">*</span></label>
             <select className="mst-sel" value={form.printType} onChange={(e) => setForm({ ...form, printType: Number(e.target.value), printerName: Number(e.target.value) === 2 ? '' : form.printerName })}>
@@ -259,8 +286,10 @@ const CompanyDetailsPage: React.FC = () => {
           <div className="mst-actions">
             <button className="mst-btn mst-btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save Details'}</button>
           </div>
-        </form>
+        </div>
       </div>
+      )}
+      </form>
 
       {isAdmin && (
       <div className="mst-card usr-narrow" style={{ maxWidth: 700, marginTop: 16 }}>

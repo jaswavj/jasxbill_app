@@ -4,7 +4,28 @@ import { inventoryApi, invData, invError } from '../../../api/inventory/inventor
 import '../master/Master.css';
 import '../BillingPage.css';
 
+type ProductHit = { id?: number; code: string; name: string };
 type Named = { id: number; name: string };
+
+const productHits = (raw: unknown): ProductHit[] => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item): ProductHit | null => {
+      if (typeof item === 'string') {
+        const labeled = item.match(/^(.+?)\s+-\s+(.+)$/);
+        if (labeled) return { code: labeled[1].trim(), name: labeled[2].trim() };
+        return { code: '', name: item };
+      }
+      if (!item || typeof item !== 'object') return null;
+      const rec = item as { id?: number; code?: string; name?: string };
+      return {
+        id: rec.id,
+        code: rec.code != null ? String(rec.code) : '',
+        name: rec.name || '',
+      };
+    })
+    .filter((h): h is ProductHit => Boolean(h && (h.code || h.name)));
+};
 type Supplier = Named & { isGst?: number };
 type Product = {
   id: number;
@@ -20,6 +41,7 @@ type Product = {
 type Line = {
   key: number;
   productId: number;
+  code?: string;
   name: string;
   qty: string;
   free: string;
@@ -119,7 +141,7 @@ const PurchasePage: React.FC = () => {
   const [lines, setLines] = useState<Line[]>([]);
   const [key, setKey] = useState(1);
   const [search, setSearch] = useState('');
-  const [hits, setHits] = useState<string[]>([]);
+  const [hits, setHits] = useState<ProductHit[]>([]);
   const [history, setHistory] = useState<Hist[] | null>(null);
   const [historyName, setHistoryName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -153,7 +175,7 @@ const PurchasePage: React.FC = () => {
       return;
     }
     const t = setTimeout(() => {
-      inventoryApi.searchProducts(search.trim()).then((res) => setHits(invData<string[]>(res) || [])).catch(() => setHits([]));
+      inventoryApi.searchProducts(search.trim()).then((res) => setHits(productHits(invData(res)))).catch(() => setHits([]));
     }, 200);
     return () => clearTimeout(t);
   }, [search]);
@@ -193,6 +215,7 @@ const PurchasePage: React.FC = () => {
       {
         key,
         productId: pending.id,
+        code: pending.code,
         name: pending.name,
         qty: addQty,
         free: '0',
@@ -226,9 +249,10 @@ const PurchasePage: React.FC = () => {
     return true;
   };
 
-  const addProduct = async (name: string) => {
+  const addProduct = async (hit: ProductHit) => {
     try {
-      if (await addByName(name)) return;
+      if (hit.code && (await addByCode(hit.code))) return;
+      if (hit.name && (await addByName(hit.name))) return;
       toast.warning('Product not found');
     } catch (err) {
       toast.error(invError(err, 'Could not add product'));
@@ -247,9 +271,11 @@ const PurchasePage: React.FC = () => {
         return;
       }
       if (await addByCode(val)) return;
-      const name = hits[0] || val;
-      if (await addByName(name)) return;
-      if (name !== val && (await addByName(val))) return;
+      if (hits[0]) {
+        await addProduct(hits[0]);
+        return;
+      }
+      if (await addByName(val)) return;
       toast.error(`Product not found: ${val}`);
     } catch (err) {
       toast.error(invError(err, 'Could not add product'));
@@ -424,8 +450,11 @@ const PurchasePage: React.FC = () => {
             />
             {hits.length > 0 && (
               <div className="pos-suggest">
-                {hits.map((h) => (
-                  <button key={h} type="button" onClick={() => addProduct(h)}>{h}</button>
+                {hits.map((h, i) => (
+                  <button key={h.id ?? `${h.code}-${h.name}-${i}`} type="button" onClick={() => addProduct(h)}>
+                    <span>{h.name}</span>
+                    {h.code ? <em className="pos-hit-code">{h.code}</em> : null}
+                  </button>
                 ))}
               </div>
             )}
@@ -530,7 +559,7 @@ const PurchasePage: React.FC = () => {
                       <i className="fas fa-trash" />
                     </button>
                   </td>
-                  <td>{line.name}</td>
+                  <td>{line.code ? `${line.code} · ${line.name}` : line.name}</td>
                   <td className="num purchase-line-edit">
                     <input className="mst-inp" type="number" min="0" step="0.001" value={line.qty} onChange={(e) => patch(line.key, 'qty', e.target.value)} />
                     {stockInsertHint(line)}

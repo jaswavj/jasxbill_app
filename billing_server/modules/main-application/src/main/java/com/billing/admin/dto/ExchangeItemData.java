@@ -7,6 +7,7 @@ public class ExchangeItemData {
     private Long detailId;
     private Long prodId;
     private String productName;
+    private String code;
     private Double qty;
     private Double price;
     private Double disc;

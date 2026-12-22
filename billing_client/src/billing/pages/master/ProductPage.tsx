@@ -93,6 +93,8 @@ const ProductPage: React.FC = () => {
   const [namedTotal, setNamedTotal] = useState(0);
   const [taxEnabled, setTaxEnabled] = useState(true);
   const [commissionEnabled, setCommissionEnabled] = useState(true);
+  const [nextProductCode, setNextProductCode] = useState('');
+  const [productCodePrefix, setProductCodePrefix] = useState('');
 
   const loadLookups = async () => {
     try {
@@ -104,6 +106,8 @@ const ProductPage: React.FC = () => {
       };
       setTaxEnabled(lookup.isTax !== 0);
       setCommissionEnabled(lookup.isEnableCommission !== 0);
+      setProductCodePrefix(lookup.productCodePrefix || '');
+      setNextProductCode(lookup.nextProductCode || '');
       setLookups(nextLookups);
       setForm((prev) => {
         if (prev.id || productOpen) return prev;
@@ -184,7 +188,7 @@ const ProductPage: React.FC = () => {
   };
 
   const openAddProduct = () => {
-    setForm(blankForm(lookups));
+    setForm({ ...blankForm(lookups), code: nextProductCode });
     setOtherOpen(false);
     setProductOpen(true);
   };
@@ -370,6 +374,7 @@ const ProductPage: React.FC = () => {
         toast.success(form.id ? `${heads.head3} updated` : `${heads.head3} added`);
       }
       closeProduct();
+      await loadLookups();
       await refreshProducts();
     } catch (err) {
       toast.error(masterError(err, 'Save failed'));
@@ -521,7 +526,14 @@ const ProductPage: React.FC = () => {
               </div>
               <div className="mst-fg">
                 <label>{heads.head3} Code</label>
-                <input className="mst-inp" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
+                <input className="mst-inp" value={form.code} readOnly />
+                <div className="mst-note">
+                  {form.id
+                    ? 'Assigned when the product was created'
+                    : productCodePrefix
+                      ? `Auto ${productCodePrefix}001, ${productCodePrefix}002, …`
+                      : 'Auto number. Set Product code prefix in Company Details (e.g. JAS → JAS001).'}
+                </div>
               </div>
               {taxEnabled && (
               <div className="mst-fg">

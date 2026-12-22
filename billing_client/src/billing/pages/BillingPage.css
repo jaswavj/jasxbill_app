@@ -164,6 +164,18 @@
   padding: 2px 8px;
 }
 
+.pos-hit-code {
+  flex-shrink: 0;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
 .pos-btn-wa {
   background: #16a34a;
   border-color: #16a34a;
@@ -298,7 +310,10 @@
 
 .pos-table-lines th:nth-child(2),
 .pos-table-lines td:nth-child(2) {
-  width: 3.25rem;
+  width: 7.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pos-table-lines th:nth-child(3),
