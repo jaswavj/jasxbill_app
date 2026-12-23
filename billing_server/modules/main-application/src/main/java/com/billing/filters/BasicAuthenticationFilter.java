@@ -38,7 +38,9 @@ public class BasicAuthenticationFilter implements Filter {
 
         try {
             String path = request.getRequestURI() == null ? "" : request.getRequestURI();
-            if (path.endsWith("/api/v1/login") || path.endsWith("/api/v1/login-options")) {
+            if (path.endsWith("/api/v1/login")
+                    || path.endsWith("/api/v1/login-options")
+                    || path.contains("/api/v1/whatsapp/webhook")) {
                 chain.doFilter(req, res);
                 return;
             }

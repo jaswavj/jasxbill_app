@@ -82,13 +82,15 @@ CREATE TABLE `company_details` (
   `is_enable_commission` int NOT NULL DEFAULT '1',
   `is_loyalty` int NOT NULL DEFAULT '0',
   `loyalty_percent` double(10,3) NOT NULL DEFAULT '0.000',
+  `product_code_prefix` varchar(16) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `company_details` */
 
-insert  into `company_details`(`id`,`shop_name`,`address`,`gstin`,`print_type`,`bank_details`,`barcode_printer`,`billing_type`,`barcode_per_row`,`barcode_width_mm`,`barcode_height_mm`,`printer_name`,`thermal_print_type`,`thermal_txt_file`,`is_editable_price`,`branch_code`,`is_tax`,`is_enable_commission`,`is_loyalty`,`loyalty_percent`) values 
-(1,'1st branch','Address','ASDFFD223SDDDDF',2,'Bank Details','AP4909',1,3,50,30,'',1,0,0,'1',1,1,1,1.000);
+insert  into `company_details`(`id`,`shop_name`,`address`,`gstin`,`print_type`,`bank_details`,`barcode_printer`,`billing_type`,`barcode_per_row`,`barcode_width_mm`,`barcode_height_mm`,`printer_name`,`thermal_print_type`,`thermal_txt_file`,`is_editable_price`,`branch_code`,`is_tax`,`is_enable_commission`,`is_loyalty`,`loyalty_percent`,`product_code_prefix`) values 
+(1,'JASXBILL','No.21/B \nJospeh street\nKanyakumari - pin code: 629001','ASDFFD223SDDDDF',1,'Bank Details','AP4909',1,2,50,30,'AP',1,0,0,'1',1,0,0,1.000,'JASX'),
+(3,'JASXBILL1','a','',1,'Bank Details','AP4909',1,2,50,30,'AP',1,0,0,'2',1,0,0,1.000,'');
 
 /*Table structure for table `configure_bank_details` */
 
@@ -157,13 +159,9 @@ CREATE TABLE `customer_account` (
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `customer_id` (`customer_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `customer_account` */
-
-insert  into `customer_account`(`id`,`customer_id`,`advance`,`balance`,`branch_id`) values 
-(1,1,0.00,100.00,1),
-(2,2,0.00,200.00,2);
 
 /*Table structure for table `customers` */
 
@@ -188,13 +186,9 @@ CREATE TABLE `customers` (
   `branch_id` int DEFAULT NULL,
   `loyalty_point` double(10,3) NOT NULL DEFAULT '0.000',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `customers` */
-
-insert  into `customers`(`id`,`name`,`phone_number`,`address`,`date`,`time`,`is_eligible_for_commission`,`is_active`,`gstin`,`is_gst`,`salesman`,`area`,`credit_limit`,`local`,`exchange_point`,`branch_id`,`loyalty_point`) values 
-(1,'jas','8667214152','','2026-12-01','11:19:40',0,1,'',0,NULL,NULL,0.00,1,0.000,1,2.000),
-(2,'jaswa','8667214152','','2026-12-01','11:32:14',0,1,'',0,NULL,NULL,0.00,1,0.000,2,0.000);
 
 /*Table structure for table `customers_exchange_point` */
 
@@ -279,12 +273,9 @@ CREATE TABLE `expense_entry` (
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `type` (`exp_type`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `expense_entry` */
-
-insert  into `expense_entry`(`id`,`exp_type`,`content`,`amount`,`description`,`exc_date_time`,`entry_date_time`,`is_active`,`uid`,`branch_id`) values 
-(1,1,'aa',100.00,'','2026-12-01 11:19:00','2026-12-01 11:19:54',1,1,1);
 
 /*Table structure for table `expense_type` */
 
@@ -296,12 +287,9 @@ CREATE TABLE `expense_type` (
   `is_active` int DEFAULT '1',
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `expense_type` */
-
-insert  into `expense_type`(`id`,`type`,`is_active`,`branch_id`) values 
-(1,'tea',1,1);
 
 /*Table structure for table `gstin` */
 
@@ -335,7 +323,7 @@ CREATE TABLE `heading` (
 /*Data for the table `heading` */
 
 insert  into `heading`(`id`,`head1`,`head2`,`head3`,`active`,`starting_date`,`is_active`) values 
-(1,'Category','Brand','Product',5,'2026-12-09',1);
+(1,'Category','Brand','Product',5,'2026-12-21',1);
 
 /*Table structure for table `order_tables` */
 
@@ -392,13 +380,9 @@ CREATE TABLE `prod_batch` (
   KEY `prod` (`product_id`),
   KEY `disc` (`disc_type`),
   KEY `uid` (`uid`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_batch` */
-
-insert  into `prod_batch`(`id`,`name`,`product_id`,`cost`,`mrp`,`commission`,`stock`,`disc_type`,`discount`,`date`,`time`,`added_stock`,`uid`,`branch_id`) values 
-(1,'Z1',1,100.000,200.000,0.000,8.00,0,0.000,'2026-12-01','11:18:55',0.00,1,1),
-(2,'Z1',2,200.000,400.000,0.000,19.00,0,0.000,'2026-12-01','11:29:51',0.00,3,2);
 
 /*Table structure for table `prod_batch_updated` */
 
@@ -446,12 +430,9 @@ CREATE TABLE `prod_batch_zero_stock_bill` (
   KEY `batch` (`batch_id`),
   KEY `prod` (`product_id`),
   KEY `uid` (`uid`)
-) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_batch_zero_stock_bill` */
-
-insert  into `prod_batch_zero_stock_bill`(`id`,`batch_id`,`product_id`,`qty`,`date`,`time`,`uid`,`branch_id`) values 
-(1,'1',1,10.00,'2026-12-09','10:39:10',1,1);
 
 /*Table structure for table `prod_bill` */
 
@@ -495,15 +476,9 @@ CREATE TABLE `prod_bill` (
   KEY `mode` (`paymentMode`),
   KEY `type` (`paymentType`),
   KEY `idx_is_tax_bill` (`is_tax_bill`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_bill` */
-
-insert  into `prod_bill`(`id`,`bill_display`,`is_tax_bill`,`is_receipt`,`total`,`prodDisc`,`extraDisc`,`payable`,`paid`,`balance`,`currentBalance`,`is_balance`,`paymentMode`,`paymentType`,`uid`,`date`,`time`,`is_cancelled`,`bill_type`,`cusName`,`cusPhn`,`customerId`,`price_category`,`lr_no`,`lr_date`,`lr_name`,`attender_id`,`exchPoint`,`oldBalance`,`branch_id`,`loyalty_earned`,`loyalty_used`) values 
-(1,'26-1',1,1,200.000,0.000,0.000,200.000,100.000,100.000,100.000,1,1,0,1,'2026-12-01','11:19:40',0,1,'jas','8667214152',1,3,NULL,NULL,NULL,NULL,0.000,0.000,1,0.000,0.000),
-(2,'26-1',1,1,400.000,0.000,0.000,400.000,200.000,200.000,200.000,1,1,0,3,'2026-12-01','11:32:14',0,1,'jaswa','8667214152',2,3,NULL,NULL,NULL,NULL,0.000,0.000,2,0.000,0.000),
-(3,'26-2',1,1,2000.000,0.000,0.000,2000.000,2000.000,0.000,0.000,0,1,0,1,'2026-12-09','10:39:10',0,1,'jas','8667214152',1,3,NULL,NULL,NULL,NULL,0.000,100.000,1,20.000,0.000),
-(4,'26-3',1,1,200.000,0.000,0.000,180.000,180.000,0.000,0.000,0,1,0,1,'2026-12-09','10:40:09',0,1,'jas','8667214152',1,3,NULL,NULL,NULL,NULL,0.000,100.000,1,2.000,20.000);
 
 /*Table structure for table `prod_bill_cancel` */
 
@@ -564,15 +539,9 @@ CREATE TABLE `prod_bill_details` (
   PRIMARY KEY (`id`),
   KEY `bill` (`bill_id`),
   KEY `prod` (`prod_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_bill_details` */
-
-insert  into `prod_bill_details`(`id`,`bill_id`,`prod_id`,`qty`,`price`,`disc`,`total`,`cost`,`commission`,`gst`,`is_cancelled`,`cancel_date`,`is_exchanged`,`branch_id`) values 
-(1,1,1,1.00,200.000,0.000,200.000,100.000,0.000,0,0,NULL,0,1),
-(2,2,2,1.00,400.000,0.000,400.000,200.000,0.000,0,0,NULL,0,2),
-(3,3,1,10.00,200.000,0.000,2000.000,100.000,0.000,0,0,NULL,0,1),
-(4,4,1,1.00,200.000,0.000,200.000,100.000,0.000,0,0,NULL,0,1);
 
 /*Table structure for table `prod_bill_due` */
 
@@ -663,15 +632,9 @@ CREATE TABLE `prod_bill_payment` (
   PRIMARY KEY (`id`),
   KEY `billid` (`bill_id`),
   KEY `paymentType` (`paymentType`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_bill_payment` */
-
-insert  into `prod_bill_payment`(`id`,`bill_id`,`cash`,`bank`,`paymentType`,`branch_id`) values 
-(1,1,100.00,0.00,0,1),
-(2,2,200.00,0.00,0,2),
-(3,3,2000.00,0.00,0,1),
-(4,4,180.00,0.00,0,1);
 
 /*Table structure for table `prod_bill_payment_mode` */
 
@@ -747,13 +710,9 @@ CREATE TABLE `prod_brands` (
   `is_active` int DEFAULT '1',
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`,`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_brands` */
-
-insert  into `prod_brands`(`id`,`name`,`date`,`time`,`is_active`,`branch_id`) values 
-(1,'others branch1','2026-12-01','11:18:42',1,1),
-(2,'others kudu','2026-12-01','11:25:41',1,2);
 
 /*Table structure for table `prod_category` */
 
@@ -767,13 +726,9 @@ CREATE TABLE `prod_category` (
   `is_active` int DEFAULT '1',
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_category` */
-
-insert  into `prod_category`(`id`,`name`,`date`,`time`,`is_active`,`branch_id`) values 
-(1,'branch1','2026-12-01','11:18:35',1,1),
-(2,'kudu','2026-12-01','11:25:36',1,2);
 
 /*Table structure for table `prod_cheque_allocation` */
 
@@ -873,19 +828,9 @@ CREATE TABLE `prod_ledger` (
   KEY `idx_customer` (`customer_id`),
   KEY `idx_supplier` (`supplier_id`),
   KEY `idx_date_time` (`date_time`)
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `prod_ledger` */
-
-insert  into `prod_ledger`(`id`,`bill_type`,`bill_id`,`customer_id`,`supplier_id`,`payment_mode`,`bill_amount`,`cash_paid`,`bank_paid`,`payment_type`,`uid`,`date_time`,`branch_id`) values 
-(1,5,1,NULL,1,1,1000.00,500.00,0.00,0,1,'2026-12-01 11:19:20',1),
-(2,1,1,1,NULL,1,200.00,100.00,0.00,0,1,'2026-12-01 11:19:40',1),
-(3,9,1,NULL,NULL,1,100.00,100.00,0.00,0,1,'2026-12-01 11:19:54',1),
-(4,5,2,NULL,2,1,2000.00,1000.00,0.00,0,3,'2026-12-01 11:31:27',2),
-(5,1,2,2,NULL,1,400.00,200.00,0.00,0,3,'2026-12-01 11:32:14',2),
-(6,5,3,NULL,2,1,2000.00,2000.00,0.00,0,3,'2026-12-01 11:36:39',2),
-(7,1,3,1,NULL,1,2000.00,2000.00,0.00,0,1,'2026-12-09 10:39:10',1),
-(8,1,4,1,NULL,1,180.00,180.00,0.00,0,1,'2026-12-09 10:40:09',1);
 
 /*Table structure for table `prod_lifecycle` */
 
@@ -913,20 +858,9 @@ CREATE TABLE `prod_lifecycle` (
   KEY `uid` (`uid`),
   KEY `stock` (`stockAdjType`),
   KEY `billId` (`bill_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_lifecycle` */
-
-insert  into `prod_lifecycle`(`id`,`bill_id`,`batch_id`,`product_id`,`stock_in`,`stock_out`,`stock_now`,`is_zero_stock_bill`,`notes`,`date`,`time`,`uid`,`stock_type`,`stockAdjType`,`branch_id`) values 
-(1,0,1,1,0.00,0.00,0.00,0,'WHILE ADD PRODUCT','2026-12-01','11:18:55',1,1,0,1),
-(2,0,1,1,10.00,0.00,10.00,2,'While Stock Added Through Purchase Entry','2026-12-01','11:19:20',1,2,0,1),
-(3,1,1,1,0.00,1.00,9.00,0,'WHILE BILLING','2026-12-01','11:19:40',1,1,0,1),
-(4,0,2,2,0.00,0.00,0.00,0,'WHILE ADD PRODUCT','2026-12-01','11:29:51',3,1,0,2),
-(5,0,1,2,10.00,0.00,10.00,2,'While Stock Added Through Purchase Entry','2026-12-01','11:31:27',3,2,0,2),
-(6,2,2,2,0.00,1.00,9.00,0,'WHILE BILLING','2026-12-01','11:32:14',3,1,0,2),
-(7,0,1,2,10.00,0.00,19.00,2,'While Stock Added Through Purchase Entry','2026-12-01','11:36:39',3,2,0,2),
-(8,3,1,1,0.00,10.00,9.00,1,' BILL WITHOUT STOCK','2026-12-09','10:39:10',1,1,0,1),
-(9,4,1,1,0.00,1.00,8.00,0,'WHILE BILLING','2026-12-09','10:40:09',1,1,0,1);
 
 /*Table structure for table `prod_order` */
 
@@ -989,13 +923,9 @@ CREATE TABLE `prod_product` (
   KEY `brand` (`brand_id`),
   KEY `uid` (`uid`),
   KEY `unit` (`unit_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_product` */
-
-insert  into `prod_product`(`id`,`name`,`code`,`category_id`,`brand_id`,`unit_id`,`hsn`,`uid`,`date`,`time`,`is_active`,`gst`,`branch_id`) values 
-(1,'branch1','1',1,1,1,NULL,1,'2026-12-01','11:18:55',1,0,1),
-(2,'kudu','1',2,2,6,NULL,3,'2026-12-01','11:29:51',1,0,2);
 
 /*Table structure for table `prod_product_components` */
 
@@ -1059,14 +989,9 @@ CREATE TABLE `prod_purchase` (
   KEY `dealer` (`deal_id`),
   KEY `grnid` (`grn_id`),
   KEY `status` (`po_status`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_purchase` */
-
-insert  into `prod_purchase`(`id`,`prno`,`invno`,`invdate`,`total`,`paid`,`balance`,`discount`,`net`,`ent_date`,`ent_time`,`ent_uid`,`ispending`,`pay_type`,`bank_id`,`deal_id`,`remark`,`is_cancelled`,`cancel_date`,`cancel_time`,`cancel_uid`,`is_po`,`po_status`,`pr_id`,`grn_id`,`expected_date`,`po_notes`,`offer`,`offer_date`,`lr_no`,`lr_date`,`lr_name`,`branch_id`) values 
-(1,'GRN-1','1','2026-12-01',1000.00,500.00,500.00,0.00,1000,'2026-12-01','11:19:20',1,0,1,0,1,'0',0,'0001-01-01','00:00:00','0',0,1,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,1),
-(2,'GRN-2','2','2026-12-01',2000.00,1000.00,1000.00,0.00,2000,'2026-12-01','11:31:27',3,0,1,0,2,'0',0,'0001-01-01','00:00:00','0',0,1,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,2),
-(3,'GRN-3','3','2026-12-01',2000.00,2000.00,0.00,0.00,2000,'2026-12-01','11:36:39',3,0,1,0,2,'0',0,'0001-01-01','00:00:00','0',0,1,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,2);
 
 /*Table structure for table `prod_purchase_counter` */
 
@@ -1122,14 +1047,9 @@ CREATE TABLE `prod_purchase_details` (
   KEY `prid` (`prid`),
   KEY `prod` (`prods_id`),
   KEY `fullyreceive` (`is_fully_received`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_purchase_details` */
-
-insert  into `prod_purchase_details`(`id`,`prid`,`prods_id`,`pack`,`qtypack`,`quantity`,`free`,`rate`,`mrp`,`totalamt`,`tax`,`tax_amt`,`mrp_vat_amt`,`disc_per`,`disc`,`netamt`,`isinvoicereceived`,`hsn_code`,`sgst_per`,`cgst_per`,`igst_per`,`sgst_amt`,`cgst_amt`,`igst_amt`,`unitrate`,`unitmrp`,`ordered_qty`,`received_qty`,`pending_qty`,`is_fully_received`,`is_cancelled`,`branch_id`) values 
-(1,1,1,1,10.00,10.00,0,100.000,200.000,1000.000,0.00,0.000,0.00,0.00,0.000,1000.000,1,'0',0.00,0.00,0.00,0.00,0.00,0.00,10.000,20.000,0,0,0,0,0,1),
-(2,2,2,1,10.00,10.00,0,200.000,400.000,2000.000,0.00,0.000,0.00,0.00,0.000,2000.000,1,'0',0.00,0.00,0.00,0.00,0.00,0.00,20.000,40.000,0,0,0,0,0,2),
-(3,3,2,1,10.00,10.00,0,200.000,400.000,2000.000,0.00,0.000,0.00,0.00,0.000,2000.000,1,'0',0.00,0.00,0.00,0.00,0.00,0.00,20.000,40.000,0,0,0,0,0,2);
 
 /*Table structure for table `prod_purchase_edit_log` */
 
@@ -1341,14 +1261,9 @@ CREATE TABLE `prod_purchase_supplier_payment` (
   PRIMARY KEY (`id`),
   KEY `prid` (`prid`),
   KEY `deal` (`deal_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_purchase_supplier_payment` */
-
-insert  into `prod_purchase_supplier_payment`(`id`,`prid`,`deal_id`,`total`,`paid`,`balance`,`is_active`,`branch_id`) values 
-(1,1,1,1000.00,500.00,500.00,1,1),
-(2,2,2,2000.00,1000.00,1000.00,1,2),
-(3,3,2,2000.00,2000.00,0.00,1,2);
 
 /*Table structure for table `prod_purchase_supplier_payment_details` */
 
@@ -1369,14 +1284,9 @@ CREATE TABLE `prod_purchase_supplier_payment_details` (
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `payId` (`supPayId`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_purchase_supplier_payment_details` */
-
-insert  into `prod_purchase_supplier_payment_details`(`id`,`supPayId`,`payable`,`paid`,`balance`,`pay_type`,`pay_mode`,`uid`,`notes`,`date`,`time`,`branch_id`) values 
-(1,1,1000.00,500.00,500.00,1,0,1,'Payment for Purchase Bill','2026-12-01','11:19:20',1),
-(2,2,2000.00,1000.00,1000.00,1,0,3,'Payment for Purchase Bill','2026-12-01','11:31:27',2),
-(3,3,2000.00,2000.00,0.00,1,0,3,'Payment for Purchase Bill','2026-12-01','11:36:39',2);
 
 /*Table structure for table `prod_quotation` */
 
@@ -1465,13 +1375,9 @@ CREATE TABLE `prod_stock_totals` (
   PRIMARY KEY (`id`),
   KEY `store_id_index` (`prods_id`),
   KEY `stock` (`stock`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_stock_totals` */
-
-insert  into `prod_stock_totals`(`id`,`prods_id`,`stock`,`rack`,`shelf`,`userlog`,`extra1`,`extra2`,`branch_id`) values 
-(1,1,10.00,'',0,'While Stock Added Through Purchase Entry',0,0,1),
-(2,2,20.00,'',0,'While Stock Added Through Purchase Entry',0,0,2);
 
 /*Table structure for table `prod_supplier` */
 
@@ -1489,13 +1395,9 @@ CREATE TABLE `prod_supplier` (
   `is_gst` int DEFAULT '0',
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 /*Data for the table `prod_supplier` */
-
-insert  into `prod_supplier`(`id`,`name`,`phone_number`,`description`,`date`,`time`,`is_active`,`gstin`,`is_gst`,`branch_id`) values 
-(1,'branch1','','','2026-12-01','11:19:03',1,'',0,1),
-(2,'kudu','','','2026-12-01','11:30:12',1,'',0,2);
 
 /*Table structure for table `prod_supplier_cheque_allocation` */
 
@@ -1680,13 +1582,9 @@ CREATE TABLE `supplier_account` (
   `branch_id` int DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_supplier` (`supplier_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `supplier_account` */
-
-insert  into `supplier_account`(`id`,`supplier_id`,`advance`,`balance`,`branch_id`) values 
-(1,1,0.00,500.00,1),
-(2,2,0.00,1000.00,2);
 
 /*Table structure for table `user_modules` */
 
@@ -1785,7 +1683,7 @@ CREATE TABLE `user_permission` (
   PRIMARY KEY (`id`),
   KEY `mod` (`module_id`),
   KEY `uid` (`uid`)
-) ENGINE=InnoDB AUTO_INCREMENT=446 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB AUTO_INCREMENT=645 DEFAULT CHARSET=latin1;
 
 /*Data for the table `user_permission` */
 
@@ -1914,56 +1812,119 @@ insert  into `user_permission`(`id`,`module_id`,`uid`,`date`,`time`) values
 (387,152,3,'2026-12-01','11:23:35'),
 (388,153,3,'2026-12-01','11:23:35'),
 (389,154,3,'2026-12-01','11:23:35'),
-(390,1,2,'2026-12-01','12:04:13'),
-(393,103,2,'2026-12-01','12:04:13'),
-(394,106,2,'2026-12-01','12:04:13'),
-(395,107,2,'2026-12-01','12:04:13'),
-(396,109,2,'2026-12-01','12:04:13'),
-(397,110,2,'2026-12-01','12:04:13'),
-(398,2,2,'2026-12-01','12:04:13'),
-(399,3,2,'2026-12-01','12:04:13'),
-(400,121,2,'2026-12-01','12:04:13'),
-(401,122,2,'2026-12-01','12:04:13'),
-(402,123,2,'2026-12-01','12:04:13'),
-(403,124,2,'2026-12-01','12:04:13'),
-(404,5,2,'2026-12-01','12:04:13'),
-(405,111,2,'2026-12-01','12:04:13'),
-(406,112,2,'2026-12-01','12:04:13'),
-(407,113,2,'2026-12-01','12:04:13'),
-(408,114,2,'2026-12-01','12:04:13'),
-(409,115,2,'2026-12-01','12:04:13'),
-(410,116,2,'2026-12-01','12:04:13'),
-(411,6,2,'2026-12-01','12:04:13'),
-(412,125,2,'2026-12-01','12:04:13'),
-(416,129,2,'2026-12-01','12:04:13'),
-(417,130,2,'2026-12-01','12:04:13'),
-(418,131,2,'2026-12-01','12:04:13'),
-(419,132,2,'2026-12-01','12:04:13'),
-(420,133,2,'2026-12-01','12:04:13'),
-(421,134,2,'2026-12-01','12:04:13'),
-(422,135,2,'2026-12-01','12:04:13'),
-(423,136,2,'2026-12-01','12:04:13'),
-(424,137,2,'2026-12-01','12:04:13'),
-(425,138,2,'2026-12-01','12:04:13'),
-(426,139,2,'2026-12-01','12:04:13'),
-(427,8,2,'2026-12-01','12:04:13'),
-(428,117,2,'2026-12-01','12:04:13'),
-(429,118,2,'2026-12-01','12:04:13'),
-(430,119,2,'2026-12-01','12:04:13'),
-(431,120,2,'2026-12-01','12:04:13'),
-(432,10,2,'2026-12-01','12:04:13'),
-(433,140,2,'2026-12-01','12:04:13'),
-(434,141,2,'2026-12-01','12:04:13'),
-(435,12,2,'2026-12-01','12:04:13'),
-(436,152,2,'2026-12-01','12:04:13'),
-(437,153,2,'2026-12-01','12:04:13'),
-(438,154,2,'2026-12-01','12:04:13'),
 (439,103,26,'2026-12-09','10:16:40'),
 (440,155,1,'2026-12-09','10:26:45'),
 (441,155,3,'2026-12-09','10:26:45'),
-(442,155,2,'2026-12-09','10:26:45'),
 (443,9,3,'2026-12-09','10:33:37'),
-(444,9,2,'2026-12-09','10:33:37');
+(534,1,4,'2026-12-22','10:31:56'),
+(535,3,4,'2026-12-22','10:31:56'),
+(536,4,4,'2026-12-22','10:31:56'),
+(537,5,4,'2026-12-22','10:31:56'),
+(538,6,4,'2026-12-22','10:31:56'),
+(539,7,4,'2026-12-22','10:31:56'),
+(540,8,4,'2026-12-22','10:31:56'),
+(541,9,4,'2026-12-22','10:31:56'),
+(542,10,4,'2026-12-22','10:31:56'),
+(543,11,4,'2026-12-22','10:31:56'),
+(544,12,4,'2026-12-22','10:31:56'),
+(545,103,4,'2026-12-22','10:31:56'),
+(546,104,4,'2026-12-22','10:31:56'),
+(547,105,4,'2026-12-22','10:31:56'),
+(548,106,4,'2026-12-22','10:31:56'),
+(549,107,4,'2026-12-22','10:31:56'),
+(550,109,4,'2026-12-22','10:31:56'),
+(551,110,4,'2026-12-22','10:31:56'),
+(552,121,4,'2026-12-22','10:31:56'),
+(553,122,4,'2026-12-22','10:31:56'),
+(554,123,4,'2026-12-22','10:31:56'),
+(555,124,4,'2026-12-22','10:31:56'),
+(556,142,4,'2026-12-22','10:31:56'),
+(557,143,4,'2026-12-22','10:31:56'),
+(558,144,4,'2026-12-22','10:31:56'),
+(559,145,4,'2026-12-22','10:31:56'),
+(560,146,4,'2026-12-22','10:31:56'),
+(561,111,4,'2026-12-22','10:31:56'),
+(562,112,4,'2026-12-22','10:31:56'),
+(563,113,4,'2026-12-22','10:31:56'),
+(564,114,4,'2026-12-22','10:31:56'),
+(565,115,4,'2026-12-22','10:31:56'),
+(566,116,4,'2026-12-22','10:31:56'),
+(567,125,4,'2026-12-22','10:31:56'),
+(568,129,4,'2026-12-22','10:31:56'),
+(569,130,4,'2026-12-22','10:31:56'),
+(570,131,4,'2026-12-22','10:31:56'),
+(571,132,4,'2026-12-22','10:31:56'),
+(572,133,4,'2026-12-22','10:31:56'),
+(573,134,4,'2026-12-22','10:31:56'),
+(574,135,4,'2026-12-22','10:31:56'),
+(575,136,4,'2026-12-22','10:31:56'),
+(576,137,4,'2026-12-22','10:31:56'),
+(577,138,4,'2026-12-22','10:31:56'),
+(578,139,4,'2026-12-22','10:31:56'),
+(579,147,4,'2026-12-22','10:31:56'),
+(580,148,4,'2026-12-22','10:31:56'),
+(581,149,4,'2026-12-22','10:31:56'),
+(582,150,4,'2026-12-22','10:31:56'),
+(583,151,4,'2026-12-22','10:31:56'),
+(584,117,4,'2026-12-22','10:31:56'),
+(585,118,4,'2026-12-22','10:31:56'),
+(586,119,4,'2026-12-22','10:31:56'),
+(587,120,4,'2026-12-22','10:31:56'),
+(588,140,4,'2026-12-22','10:31:56'),
+(589,141,4,'2026-12-22','10:31:56'),
+(590,152,4,'2026-12-22','10:31:56'),
+(591,153,4,'2026-12-22','10:31:56'),
+(592,154,4,'2026-12-22','10:31:56'),
+(593,2,4,'2026-12-22','10:31:56'),
+(594,155,4,'2026-12-22','10:31:56'),
+(597,1,2,'2026-12-22','11:45:49'),
+(598,103,2,'2026-12-22','11:45:49'),
+(599,106,2,'2026-12-22','11:45:49'),
+(600,107,2,'2026-12-22','11:45:49'),
+(601,109,2,'2026-12-22','11:45:49'),
+(602,110,2,'2026-12-22','11:45:49'),
+(603,3,2,'2026-12-22','11:45:49'),
+(604,121,2,'2026-12-22','11:45:49'),
+(605,122,2,'2026-12-22','11:45:49'),
+(606,123,2,'2026-12-22','11:45:49'),
+(607,124,2,'2026-12-22','11:45:49'),
+(608,111,2,'2026-12-22','11:45:49'),
+(609,112,2,'2026-12-22','11:45:49'),
+(610,114,2,'2026-12-22','11:45:49'),
+(611,116,2,'2026-12-22','11:45:49'),
+(612,125,2,'2026-12-22','11:45:49'),
+(613,129,2,'2026-12-22','11:45:49'),
+(614,8,2,'2026-12-22','11:45:49'),
+(615,117,2,'2026-12-22','11:45:49'),
+(616,118,2,'2026-12-22','11:45:49'),
+(617,119,2,'2026-12-22','11:45:49'),
+(618,120,2,'2026-12-22','11:45:49'),
+(619,10,2,'2026-12-22','11:45:49'),
+(620,140,2,'2026-12-22','11:45:49'),
+(621,141,2,'2026-12-22','11:45:49'),
+(622,12,2,'2026-12-22','11:45:49'),
+(623,152,2,'2026-12-22','11:45:49'),
+(624,153,2,'2026-12-22','11:45:49'),
+(625,154,2,'2026-12-22','11:45:49'),
+(626,105,2,'2026-12-22','11:45:49'),
+(627,2,2,'2026-12-22','11:45:49'),
+(628,5,2,'2026-12-22','11:45:49'),
+(629,6,2,'2026-12-22','11:45:49'),
+(630,148,2,'2026-12-22','11:45:49'),
+(631,149,2,'2026-12-22','11:45:49'),
+(632,150,2,'2026-12-22','11:45:49'),
+(633,151,2,'2026-12-22','11:45:49'),
+(634,155,2,'2026-12-22','11:45:49'),
+(635,9,2,'2026-12-22','11:45:49'),
+(636,133,2,'2026-12-22','11:45:49'),
+(637,134,2,'2026-12-22','11:45:49'),
+(638,135,2,'2026-12-22','11:45:49'),
+(639,136,2,'2026-12-22','11:45:49'),
+(640,137,2,'2026-12-22','11:45:49'),
+(641,138,2,'2026-12-22','11:45:49'),
+(642,139,2,'2026-12-22','11:45:49'),
+(643,147,2,'2026-12-22','11:45:49'),
+(644,7,2,'2026-12-22','11:45:49');
 
 /*Table structure for table `user_special_permission` */
 
@@ -1974,12 +1935,13 @@ CREATE TABLE `user_special_permission` (
   `content_id` int NOT NULL,
   `user_id` int NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `user_special_permission` */
 
 insert  into `user_special_permission`(`id`,`content_id`,`user_id`) values 
-(3,1,1);
+(3,1,1),
+(4,1,4);
 
 /*Table structure for table `users` */
 
@@ -1995,14 +1957,15 @@ CREATE TABLE `users` (
   `branch_id` int DEFAULT NULL,
   `is_admin` int NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=latin1;
 
 /*Data for the table `users` */
 
 insert  into `users`(`id`,`user_name`,`password`,`is_active`,`fullName`,`disc_per`,`branch_id`,`is_admin`) values 
 (1,'admin','aecbf9a63cec1e93327dfc212f31acdb31c4f5d10bedccf8fbb8b042a6f0f39155797bdd04517905ae5d98b69fdc452cdb61b018e10939740ec96f36e133d639',1,'admin',100,1,1),
 (2,'demo','3c9909afec25354d551dae21590bb26e38d53f2173b8d3dc3eee4c047e7ab1c1eb8b85103e3be7ba613b31bb5c9c36214dc9f14a42fd7a2fdb84856bca5c44c2',1,'demo',100,1,0),
-(3,'admin','aecbf9a63cec1e93327dfc212f31acdb31c4f5d10bedccf8fbb8b042a6f0f39155797bdd04517905ae5d98b69fdc452cdb61b018e10939740ec96f36e133d639',1,'admin',100,2,1);
+(3,'admin','aecbf9a63cec1e93327dfc212f31acdb31c4f5d10bedccf8fbb8b042a6f0f39155797bdd04517905ae5d98b69fdc452cdb61b018e10939740ec96f36e133d639',1,'admin',100,2,1),
+(4,'admin','aecbf9a63cec1e93327dfc212f31acdb31c4f5d10bedccf8fbb8b042a6f0f39155797bdd04517905ae5d98b69fdc452cdb61b018e10939740ec96f36e133d639',1,'admin',100,3,1);
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
