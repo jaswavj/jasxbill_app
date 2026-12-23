@@ -191,6 +191,7 @@ const BillingPage: React.FC = () => {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
+  const [autoWhatsApp, setAutoWhatsApp] = useState(false);
 
   useEffect(() => {
     api.options().then((res: any) => {
@@ -205,6 +206,7 @@ const BillingPage: React.FC = () => {
         setCommissionEnabled(commOn);
         setLoyaltyEnabled(res.data.isLoyalty === 1);
         setLoyaltyPercent(Number(res.data.loyaltyPercent) || 0);
+        setAutoWhatsApp(res.data.whatsappAutoActive === 1);
         if (!(searchParams.get('edit') || '').trim()) {
           setIsTaxBill(taxOn);
           if (!commOn) setIsCommission(false);
@@ -1451,7 +1453,7 @@ const BillingPage: React.FC = () => {
                   {showSavedBill || editBillNo ? `Bill No - ${showSavedBill ? savedNo : editBillNo}` : ''}{showHoldBadge ? ` Hold - ${holdNo}` : ''}
                 </div>
               )}
-              {showSavedBill && (
+              {showSavedBill && !autoWhatsApp && (
                 <button className="pos-btn pos-btn-wa" type="button" style={{ width: '100%', marginBottom: 8 }} onClick={() => void shareWhatsApp()}>
                   <i className="fab fa-whatsapp" /> WhatsApp
                 </button>
@@ -1618,7 +1620,7 @@ const BillingPage: React.FC = () => {
                   {showSavedBill ? 'BILL SAVED' : editBillId ? 'UPDATE' : 'SAVE'}
                 </button>
                 {(showSavedBill || editBillNo) && <div className="pos-billno">Bill No - {showSavedBill ? savedNo : editBillNo}</div>}
-                {showSavedBill && (
+                {showSavedBill && !autoWhatsApp && (
                   <button className="pos-btn pos-btn-wa" type="button" onClick={() => void shareWhatsApp()}>
                     <i className="fab fa-whatsapp" /> WhatsApp
                   </button>
@@ -1918,7 +1920,7 @@ const BillingPage: React.FC = () => {
                 )}
                 <button className="pos-btn pos-btn-outline" type="button" onClick={openExchange}>Exchange</button>
                 <button className="pos-btn pos-btn-outline" type="button" title="Alt+P" onClick={() => printBill(savedNo || editBillNo || dupeNo)}>Print</button>
-                {showSavedBill && (
+                {showSavedBill && !autoWhatsApp && (
                   <button className="pos-btn pos-btn-wa" type="button" onClick={() => void shareWhatsApp()}>
                     <i className="fab fa-whatsapp" /> WhatsApp
                   </button>

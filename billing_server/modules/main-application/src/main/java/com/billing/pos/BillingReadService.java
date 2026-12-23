@@ -110,6 +110,7 @@ public class BillingReadService {
         data.setIsEnableCommission(company.getIsEnableCommission() != null && company.getIsEnableCommission() == 1 ? 1 : 0);
         data.setIsLoyalty(company.getIsLoyalty() != null && company.getIsLoyalty() == 1 ? 1 : 0);
         data.setLoyaltyPercent(company.getLoyaltyPercent() == null ? 0d : company.getLoyaltyPercent());
+        data.setWhatsappAutoActive(company.getWhatsappAutoActive() != null && company.getWhatsappAutoActive() == 1 ? 1 : 0);
         return data;
     }
 

@@ -48,6 +48,7 @@ const BillDateChangeReportPage = lazy(() => import('../billing/pages/admin/BillD
 const CancelBillReportPage = lazy(() => import('../billing/pages/admin/CancelBillReportPage'));
 const PaymentTypeChangeReportPage = lazy(() => import('../billing/pages/admin/PaymentTypeChangeReportPage'));
 const ExchangeReportPage = lazy(() => import('../billing/pages/admin/ExchangeReportPage'));
+const WhatsAppMessagesPage = lazy(() => import('../billing/pages/admin/WhatsAppMessagesPage'));
 const ExpenseTypePage = lazy(() => import('../billing/pages/expense/ExpenseTypePage'));
 const ExpenseEntryPage = lazy(() => import('../billing/pages/expense/ExpenseEntryPage'));
 const ExpenseReportPage = lazy(() => import('../billing/pages/expense/ExpenseReportPage'));
@@ -158,6 +159,7 @@ const AppRouter = () => {
               <Route path="admin/cancel-bill-report" element={<CancelBillReportPage />} />
               <Route path="admin/payment-type-change-report" element={<PaymentTypeChangeReportPage />} />
               <Route path="admin/exchange-report" element={<ExchangeReportPage />} />
+              <Route path="admin/whatsapp-messages" element={<WhatsAppMessagesPage />} />
               <Route path="expense/type" element={<ExpenseTypePage />} />
               <Route path="expense/entry" element={<ExpenseEntryPage />} />
               <Route path="expense/report" element={<ExpenseReportPage />} />

@@ -107,6 +107,7 @@ public class AdminService {
             empty.setBranchCode("MAIN");
             empty.setProductCodePrefix("");
             empty.setWhatsappEnabled(0);
+            empty.setWhatsappAutoActive(0);
             empty.setWhatsappPhoneNumberId("");
             empty.setWhatsappAccessToken("");
             empty.setWhatsappTokenSet(false);
@@ -1273,28 +1274,41 @@ public class AdminService {
         data.setWhatsappTemplateLang(lang.isBlank() ? "en" : lang);
         data.setWhatsappEnabled(normalizeFlag(rs.getInt("wa_enabled")));
         data.setWhatsappVariableCount(clamp(rs.getInt("wa_variable_count"), 0, 4, 3));
+        data.setWhatsappAutoActive(whatsappAutoActive(data));
         return data;
+    }
+
+    private int whatsappAutoActive(CompanyDetailsData data) {
+        if (data.getWhatsappEnabled() == null || data.getWhatsappEnabled() != 1) {
+            return 0;
+        }
+        if (!Boolean.TRUE.equals(data.getWhatsappTokenSet())) {
+            return 0;
+        }
+        try {
+            Integer n = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM `msg` WHERE IFNULL(is_active, 0) = 1",
+                    Integer.class
+            );
+            return n != null && n > 0 ? 1 : 0;
+        } catch (Exception ignored) {
+            return 0;
+        }
     }
 
     private void saveWhatsAppSettings(Long id, CompanyDetailsData request) {
         String phoneId = nz(request.getWhatsappPhoneNumberId()).trim();
-        String template = nz(request.getWhatsappTemplateName()).trim().toLowerCase().replace(' ', '_');
-        String lang = nz(request.getWhatsappTemplateLang()).trim();
-        if (lang.isBlank()) {
-            lang = "en";
-        }
         int enabled = normalizeFlag(request.getWhatsappEnabled());
-        int vars = clamp(request.getWhatsappVariableCount(), 0, 4, 3);
         String token = request.getWhatsappAccessToken() == null ? "" : request.getWhatsappAccessToken().trim();
         if (token.isEmpty()) {
             jdbcTemplate.update(
-                    "UPDATE company_details SET wa_phone_number_id=?, wa_template_name=?, wa_template_lang=?, wa_enabled=?, wa_variable_count=? WHERE id=?",
-                    phoneId, template, lang, enabled, vars, id
+                    "UPDATE company_details SET wa_phone_number_id=?, wa_enabled=? WHERE id=?",
+                    phoneId, enabled, id
             );
         } else {
             jdbcTemplate.update(
-                    "UPDATE company_details SET wa_phone_number_id=?, wa_access_token=?, wa_template_name=?, wa_template_lang=?, wa_enabled=?, wa_variable_count=? WHERE id=?",
-                    phoneId, token, template, lang, enabled, vars, id
+                    "UPDATE company_details SET wa_phone_number_id=?, wa_access_token=?, wa_enabled=? WHERE id=?",
+                    phoneId, token, enabled, id
             );
         }
     }

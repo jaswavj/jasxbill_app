@@ -78,6 +78,7 @@ export const routerPathNames = {
     cancelBillReport: '/app/admin/cancel-bill-report',
     paymentTypeChangeReport: '/app/admin/payment-type-change-report',
     exchangeReport: '/app/admin/exchange-report',
+    whatsappMessages: '/app/admin/whatsapp-messages',
   },
   expense: {
     type: '/app/expense/type',

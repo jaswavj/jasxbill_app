@@ -31,6 +31,8 @@ public class CompanyDetailsData {
     private Integer barcodeWidthMm;
     private Integer barcodeHeightMm;
     private Integer whatsappEnabled;
+    /** 1 = active msg template + API ready; billing hides the manual WhatsApp button. */
+    private Integer whatsappAutoActive;
     private String whatsappPhoneNumberId;
     /** Write-only. Leave blank on save to keep the stored token. */
     private String whatsappAccessToken;

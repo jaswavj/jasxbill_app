@@ -89,6 +89,7 @@ public class UserModuleCatalog {
             {149, "Edit Log", 0, 7},
             {150, "Exchange", 0, 7},
             {151, "Exchange & Return Report", 0, 7},
+            {156, "WhatsApp Messages", 0, 7},
 
             {152, "Expense Type", 0, 12},
             {153, "Expense Entry", 0, 12},
@@ -106,6 +107,7 @@ public class UserModuleCatalog {
         grantProductIfHadCategoryOrBrand();
         grantIfHasModule(155, 125);
         grantIfHasModule(9, 6);
+        grantIfHasModule(156, 147);
         retire(101, 102, 126, 127, 128);
         try {
             jdbcTemplate.execute("ALTER TABLE user_modules AUTO_INCREMENT = 200");

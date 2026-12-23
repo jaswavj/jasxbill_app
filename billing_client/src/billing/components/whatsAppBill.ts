@@ -18,6 +18,7 @@ type Company = {
   gstin?: string;
   whatsappEnabled?: number;
   whatsappTokenSet?: boolean;
+  whatsappAutoActive?: number;
 };
 
 const money = (v?: number) =>
@@ -302,6 +303,7 @@ export async function sendBillWhatsAppIfConfigured(card: Card) {
   companyCache = null;
   const company = await loadCompany();
   if (Number(company.whatsappEnabled) !== 1 || !company.whatsappTokenSet) return;
+  if (Number(company.whatsappAutoActive) !== 1) return;
   await openBillWhatsApp(card, { downloadPng: false, allowChatFallback: false });
 }
 
@@ -373,6 +375,10 @@ export async function openBillWhatsApp(card: Card, opts: ShareOpts = {}) {
     try {
       const res: any = await billingApi.sendWhatsApp(card.billDisplay);
       if (res?.success) {
+        if (res?.data?.skipped) {
+          if (allowChatFallback) toast.info(res?.data?.message || 'WhatsApp template is inactive');
+          return;
+        }
         toast.success(res?.data?.message || 'Bill sent on WhatsApp');
         return;
       }
@@ -383,7 +389,7 @@ export async function openBillWhatsApp(card: Card, opts: ShareOpts = {}) {
     }
   }
   if (!allowChatFallback) {
-    toast.warning('WhatsApp API is not configured. In Company Details (admin) save Phone number ID, token, template, and turn it on.');
+    toast.warning('WhatsApp API is not configured. Save Phone number ID and token in Company Details, and an active template in WhatsApp Messages.');
     return;
   }
   const opened = window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, '_blank');

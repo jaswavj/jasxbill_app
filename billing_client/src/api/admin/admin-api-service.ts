@@ -6,6 +6,8 @@ export class AdminApiService {
   private http = new HttpClientWrapper();
 
   company = () => this.http.get('/v1/admin/company');
+  msgTemplates = () => this.http.get('/v1/whatsapp/templates');
+  saveMsgTemplate = (payload: any) => this.http.post('/v1/whatsapp/templates', payload);
   saveCompany = (payload: any) => this.http.post('/v1/admin/company', payload);
   addBranch = (payload: any) => this.http.post('/v1/admin/company/branch', payload);
   users = () => this.http.get('/v1/admin/users');

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { adminApi, adminData, adminError } from '../../../api/admin/admin-api-service';
+import { routerPathNames } from '../../../routes/routerPathNames';
 import { RootState } from '../../../state/store';
 import '../master/Master.css';
 import '../users/Users.css';
@@ -31,9 +33,6 @@ const empty = {
   whatsappPhoneNumberId: '',
   whatsappAccessToken: '',
   whatsappTokenSet: false,
-  whatsappTemplateName: '',
-  whatsappTemplateLang: 'en',
-  whatsappVariableCount: 3,
 };
 
 const CompanyDetailsPage: React.FC = () => {
@@ -67,9 +66,6 @@ const CompanyDetailsPage: React.FC = () => {
           whatsappPhoneNumberId: String(data.whatsappPhoneNumberId || ''),
           whatsappAccessToken: '',
           whatsappTokenSet: Boolean(data.whatsappTokenSet),
-          whatsappTemplateName: String(data.whatsappTemplateName || ''),
-          whatsappTemplateLang: String(data.whatsappTemplateLang || 'en'),
-          whatsappVariableCount: Number(data.whatsappVariableCount ?? 3),
         });
       })
       .catch((err) => toast.error(adminError(err, 'Could not load company details')));
@@ -115,9 +111,6 @@ const CompanyDetailsPage: React.FC = () => {
         whatsappEnabled: form.whatsappEnabled === 1 ? 1 : 0,
         whatsappPhoneNumberId: form.whatsappPhoneNumberId.trim(),
         whatsappAccessToken: form.whatsappAccessToken.trim(),
-        whatsappTemplateName: form.whatsappTemplateName.trim(),
-        whatsappTemplateLang: form.whatsappTemplateLang.trim() || 'en',
-        whatsappVariableCount: Number(form.whatsappVariableCount) || 0,
       });
       toast.success('Company details saved');
       setForm((f) => ({ ...f, whatsappAccessToken: '', whatsappTokenSet: f.whatsappTokenSet || Boolean(f.whatsappAccessToken.trim()) }));
@@ -315,6 +308,11 @@ const CompanyDetailsPage: React.FC = () => {
             />
             Send bills through WhatsApp API (approved template)
           </label>
+          <div className="mst-note">
+            Templates live in{' '}
+            <Link to={routerPathNames.admin.whatsappMessages}>Admin → WhatsApp Messages</Link>.
+            If a template is inactive (is_active = 0), no message is sent.
+          </div>
           <div className="mst-fg">
             <label>Phone number ID</label>
             <input
@@ -334,39 +332,6 @@ const CompanyDetailsPage: React.FC = () => {
               placeholder={form.whatsappTokenSet ? 'Saved — paste a new token only to replace it' : 'System user token'}
             />
             <div className="mst-note">Never expires if generated from the system user. Leave blank to keep the saved token.</div>
-          </div>
-          <div className="mst-fg">
-            <label>Template name</label>
-            <input
-              className="mst-inp"
-              value={form.whatsappTemplateName}
-              onChange={(e) => setForm({ ...form, whatsappTemplateName: e.target.value })}
-              placeholder="approved_template_name"
-            />
-          </div>
-          <div className="mst-fg">
-            <label>Template language</label>
-            <input
-              className="mst-inp"
-              value={form.whatsappTemplateLang}
-              onChange={(e) => setForm({ ...form, whatsappTemplateLang: e.target.value.trim() })}
-              placeholder="en"
-            />
-            <div className="mst-note">Must match the template, e.g. en, en_US, en_IN.</div>
-          </div>
-          <div className="mst-fg">
-            <label>Template body variables</label>
-            <select
-              className="mst-sel"
-              value={form.whatsappVariableCount}
-              onChange={(e) => setForm({ ...form, whatsappVariableCount: Number(e.target.value) })}
-            >
-              <option value={0}>None</option>
-              <option value={1}>1 — {'{{1}}'} amount</option>
-              <option value={2}>2 — {'{{1}}'} bill no, {'{{2}}'} amount</option>
-              <option value={3}>3 — {'{{1}}'} customer, {'{{2}}'} bill no, {'{{3}}'} amount</option>
-              <option value={4}>Order card — order no, product, qty, total</option>
-            </select>
           </div>
           <div className="mst-actions">
             <button className="mst-btn mst-btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save Details'}</button>

@@ -12,7 +12,8 @@ const Sidebar: React.FC = () => {
   const { mobileOpen, closeMobileSidebar, collapsed } = useSidebar();
   const moduleIds = useSelector((s: RootState) => s.loginData.moduleIds || []);
   const userId = Number(useSelector((s: RootState) => s.loginData.id)) || 0;
-  const menus = filterMenuByModules(billingMenuConfig, moduleIds, userId);
+  const isAdmin = Number(useSelector((s: RootState) => s.loginData.isAdmin)) || 0;
+  const menus = filterMenuByModules(billingMenuConfig, moduleIds, userId, isAdmin);
   const [expandedMenuId, setExpandedMenuIds] = useState<string[]>([]);
   const setExpandedMenuId = (id: string | null) => {
     if (!id) return;

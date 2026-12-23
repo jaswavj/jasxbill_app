@@ -75,6 +75,7 @@ export const MENU_SUB = {
   editLog: 149,
   exchange: 150,
   exchangeReport: 151,
+  whatsappMessages: 156,
   expenseType: 152,
   expenseEntry: 153,
   expenseReport: 154,
@@ -88,6 +89,9 @@ export const ROOT_ONLY_MODULES = new Set<number>([
   MENU_SUB.modulePermission,
   MENU_SUB.specialPermission,
 ]);
+
+/** WhatsApp Messages — only is_admin = 1. */
+export const ADMIN_ONLY_MODULES = new Set<number>([MENU_SUB.whatsappMessages]);
 
 const leafIds = (item: MenuItemConfig): number[] => {
   if (item.submenus && item.submenus.length > 0) {
@@ -116,10 +120,20 @@ export const expandModuleIds = (moduleIds: number[] | undefined): Set<number> =>
   return allowed;
 };
 
-export const filterMenuByModules = (items: MenuItemConfig[], moduleIds: number[], userId = 0): MenuItemConfig[] => {
+export const filterMenuByModules = (
+  items: MenuItemConfig[],
+  moduleIds: number[],
+  userId = 0,
+  isAdmin = 0,
+): MenuItemConfig[] => {
   const allowed = expandModuleIds(moduleIds);
   if (Number(userId) !== ROOT_USER_ID) {
     ROOT_ONLY_MODULES.forEach((id) => allowed.delete(id));
+  }
+  if (Number(isAdmin) === 1) {
+    ADMIN_ONLY_MODULES.forEach((id) => allowed.add(id));
+  } else {
+    ADMIN_ONLY_MODULES.forEach((id) => allowed.delete(id));
   }
   const filter = (list: MenuItemConfig[]): MenuItemConfig[] =>
     list
@@ -291,6 +305,7 @@ export const billingMenuConfig: MenuItemConfig[] = [
       { id: 'edit-log', name: 'Edit Log', url: routerPathNames.admin.editLog, icon: 'fas fa-history', moduleId: MENU_SUB.editLog },
       { id: 'exchange', name: 'Exchange', url: routerPathNames.admin.exchange, icon: 'fas fa-sync', moduleId: MENU_SUB.exchange },
       { id: 'exchange-report', name: 'Exchange & Return Report', url: routerPathNames.admin.exchangeReport, icon: 'fas fa-undo', moduleId: MENU_SUB.exchangeReport },
+      { id: 'whatsapp-messages', name: 'WhatsApp Messages', url: routerPathNames.admin.whatsappMessages, icon: 'fab fa-whatsapp', moduleId: MENU_SUB.whatsappMessages },
     ],
   },
   {

@@ -16,6 +16,7 @@ export const permIcon = (name: string) => {
   if (n.includes('user')) return 'fas fa-user-shield';
   if (n.includes('invent')) return 'fas fa-warehouse';
   if (n.includes('account')) return 'fas fa-file-alt';
+  if (n.includes('whatsapp') || n.includes('message')) return 'fab fa-whatsapp';
   if (n.includes('admin')) return 'fas fa-cog';
   if (n.includes('stat')) return 'fas fa-chart-pie';
   if (n.includes('credit')) return 'fas fa-money-check-alt';

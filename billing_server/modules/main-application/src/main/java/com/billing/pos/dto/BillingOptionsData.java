@@ -17,4 +17,6 @@ public class BillingOptionsData {
     /** 1 = loyalty points on billing */
     private Integer isLoyalty;
     private Double loyaltyPercent;
+    /** 1 = auto WhatsApp after save; billing hides the manual WhatsApp button. */
+    private Integer whatsappAutoActive;
 }
