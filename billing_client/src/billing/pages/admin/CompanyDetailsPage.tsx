@@ -27,6 +27,13 @@ const empty = {
   isLoyalty: 0,
   loyaltyPercent: 0,
   productCodePrefix: '',
+  whatsappEnabled: 0,
+  whatsappPhoneNumberId: '',
+  whatsappAccessToken: '',
+  whatsappTokenSet: false,
+  whatsappTemplateName: '',
+  whatsappTemplateLang: 'en',
+  whatsappVariableCount: 3,
 };
 
 const CompanyDetailsPage: React.FC = () => {
@@ -56,6 +63,13 @@ const CompanyDetailsPage: React.FC = () => {
           isLoyalty: data.isLoyalty === 1 ? 1 : 0,
           loyaltyPercent: Number(data.loyaltyPercent) || 0,
           productCodePrefix: String(data.productCodePrefix || '').toUpperCase(),
+          whatsappEnabled: data.whatsappEnabled === 1 ? 1 : 0,
+          whatsappPhoneNumberId: String(data.whatsappPhoneNumberId || ''),
+          whatsappAccessToken: '',
+          whatsappTokenSet: Boolean(data.whatsappTokenSet),
+          whatsappTemplateName: String(data.whatsappTemplateName || ''),
+          whatsappTemplateLang: String(data.whatsappTemplateLang || 'en'),
+          whatsappVariableCount: Number(data.whatsappVariableCount ?? 3),
         });
       })
       .catch((err) => toast.error(adminError(err, 'Could not load company details')));
@@ -98,8 +112,15 @@ const CompanyDetailsPage: React.FC = () => {
         isLoyalty: form.isLoyalty === 1 ? 1 : 0,
         loyaltyPercent: form.isLoyalty === 1 ? Number(form.loyaltyPercent) || 0 : Number(form.loyaltyPercent) || 0,
         productCodePrefix: form.productCodePrefix.trim().toUpperCase(),
+        whatsappEnabled: form.whatsappEnabled === 1 ? 1 : 0,
+        whatsappPhoneNumberId: form.whatsappPhoneNumberId.trim(),
+        whatsappAccessToken: form.whatsappAccessToken.trim(),
+        whatsappTemplateName: form.whatsappTemplateName.trim(),
+        whatsappTemplateLang: form.whatsappTemplateLang.trim() || 'en',
+        whatsappVariableCount: Number(form.whatsappVariableCount) || 0,
       });
       toast.success('Company details saved');
+      setForm((f) => ({ ...f, whatsappAccessToken: '', whatsappTokenSet: f.whatsappTokenSet || Boolean(f.whatsappAccessToken.trim()) }));
     } catch (err) {
       toast.error(adminError(err, 'Failed to save company details'));
     } finally {
@@ -282,6 +303,70 @@ const CompanyDetailsPage: React.FC = () => {
               <label>Height (mm)</label>
               <input className="mst-inp" type="number" min={15} max={150} value={form.barcodeHeightMm} onChange={(e) => setForm({ ...form, barcodeHeightMm: Number(e.target.value) })} />
             </div>
+          </div>
+          <div className="mst-fg">
+            <label>WhatsApp Cloud API</label>
+          </div>
+          <label className="mst-check">
+            <input
+              type="checkbox"
+              checked={form.whatsappEnabled === 1}
+              onChange={(e) => setForm({ ...form, whatsappEnabled: e.target.checked ? 1 : 0 })}
+            />
+            Send bills through WhatsApp API (approved template)
+          </label>
+          <div className="mst-fg">
+            <label>Phone number ID</label>
+            <input
+              className="mst-inp"
+              value={form.whatsappPhoneNumberId}
+              onChange={(e) => setForm({ ...form, whatsappPhoneNumberId: e.target.value.trim() })}
+              placeholder="From WhatsApp → API Setup"
+            />
+          </div>
+          <div className="mst-fg">
+            <label>Access token</label>
+            <input
+              className="mst-inp"
+              type="password"
+              value={form.whatsappAccessToken}
+              onChange={(e) => setForm({ ...form, whatsappAccessToken: e.target.value })}
+              placeholder={form.whatsappTokenSet ? 'Saved — paste a new token only to replace it' : 'System user token'}
+            />
+            <div className="mst-note">Never expires if generated from the system user. Leave blank to keep the saved token.</div>
+          </div>
+          <div className="mst-fg">
+            <label>Template name</label>
+            <input
+              className="mst-inp"
+              value={form.whatsappTemplateName}
+              onChange={(e) => setForm({ ...form, whatsappTemplateName: e.target.value })}
+              placeholder="approved_template_name"
+            />
+          </div>
+          <div className="mst-fg">
+            <label>Template language</label>
+            <input
+              className="mst-inp"
+              value={form.whatsappTemplateLang}
+              onChange={(e) => setForm({ ...form, whatsappTemplateLang: e.target.value.trim() })}
+              placeholder="en"
+            />
+            <div className="mst-note">Must match the template, e.g. en, en_US, en_IN.</div>
+          </div>
+          <div className="mst-fg">
+            <label>Template body variables</label>
+            <select
+              className="mst-sel"
+              value={form.whatsappVariableCount}
+              onChange={(e) => setForm({ ...form, whatsappVariableCount: Number(e.target.value) })}
+            >
+              <option value={0}>None</option>
+              <option value={1}>1 — {'{{1}}'} amount</option>
+              <option value={2}>2 — {'{{1}}'} bill no, {'{{2}}'} amount</option>
+              <option value={3}>3 — {'{{1}}'} customer, {'{{2}}'} bill no, {'{{3}}'} amount</option>
+              <option value={4}>Order card — order no, product, qty, total</option>
+            </select>
           </div>
           <div className="mst-actions">
             <button className="mst-btn mst-btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save Details'}</button>

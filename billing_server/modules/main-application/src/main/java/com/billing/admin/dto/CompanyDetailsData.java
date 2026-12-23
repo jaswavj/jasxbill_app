@@ -30,4 +30,13 @@ public class CompanyDetailsData {
     private Integer barcodePerRow;
     private Integer barcodeWidthMm;
     private Integer barcodeHeightMm;
+    private Integer whatsappEnabled;
+    private String whatsappPhoneNumberId;
+    /** Write-only. Leave blank on save to keep the stored token. */
+    private String whatsappAccessToken;
+    private Boolean whatsappTokenSet;
+    private String whatsappTemplateName;
+    private String whatsappTemplateLang;
+    /** How many {{n}} body variables the template has: 0, 1 (amount), 2 (bill, amount), 3 (name, bill, amount). */
+    private Integer whatsappVariableCount;
 }

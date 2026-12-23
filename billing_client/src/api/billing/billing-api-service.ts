@@ -30,6 +30,7 @@ export class BillingApiService {
   updateBill = (billId: number, payload: any) => this.http.post(`/v1/billing/update/${billId}`, payload);
   printBill = (billNo: string) => this.http.get(`/v1/billing/print/${encodeURIComponent(billNo)}`);
   dispatchPrint = (billNo: string) => this.http.post(`/v1/billing/print/${encodeURIComponent(billNo)}`, {});
+  sendWhatsApp = (billNo: string) => this.http.post('/v1/whatsapp/send', { billNo });
 }
 
 export const billingApi = new BillingApiService();

@@ -66,6 +66,12 @@ public class AdminService {
             addIntColumn("is_loyalty", 0);
             addTableColumn("company_details", "loyalty_percent", "DOUBLE(10,3) NOT NULL DEFAULT 0");
             addTableColumn("company_details", "product_code_prefix", "VARCHAR(16) NOT NULL DEFAULT ''");
+            addTableColumn("company_details", "wa_phone_number_id", "VARCHAR(64) NOT NULL DEFAULT ''");
+            addTableColumn("company_details", "wa_access_token", "TEXT");
+            addTableColumn("company_details", "wa_template_name", "VARCHAR(128) NOT NULL DEFAULT ''");
+            addTableColumn("company_details", "wa_template_lang", "VARCHAR(16) NOT NULL DEFAULT 'en'");
+            addIntColumn("wa_enabled", 0);
+            addIntColumn("wa_variable_count", 3);
             ensureLoyaltySchema();
         } catch (Exception ex) {
             org.slf4j.LoggerFactory.getLogger(AdminService.class)
@@ -100,6 +106,13 @@ public class AdminService {
             empty.setLoyaltyPercent(0d);
             empty.setBranchCode("MAIN");
             empty.setProductCodePrefix("");
+            empty.setWhatsappEnabled(0);
+            empty.setWhatsappPhoneNumberId("");
+            empty.setWhatsappAccessToken("");
+            empty.setWhatsappTokenSet(false);
+            empty.setWhatsappTemplateName("");
+            empty.setWhatsappTemplateLang("en");
+            empty.setWhatsappVariableCount(3);
             return empty;
         }
         return rows.get(0);
@@ -146,6 +159,9 @@ public class AdminService {
                     "UPDATE company_details SET shop_name=?, address=?, gstin=?, print_type=?, thermal_print_type=?, thermal_txt_file=?, billing_type=?, printer_name=?, bank_details=?, barcode_printer=?, barcode_per_row=?, barcode_width_mm=?, barcode_height_mm=?, is_editable_price=?, is_tax=?, is_enable_commission=?, is_loyalty=?, loyalty_percent=?, branch_code=?, product_code_prefix=? WHERE id=?",
                     shopName, address, gstin, printType, thermalPrintType, thermalTxtFile, billingType, printerName, bankDetails, barcodePrinter, barcodePerRow, barcodeWidthMm, barcodeHeightMm, isEditablePrice, isTax, isEnableCommission, isLoyalty, loyaltyPercent, branchCode, productCodePrefix, id
             );
+            if (isAdmin()) {
+                saveWhatsAppSettings(id, request);
+            }
         } else {
             jdbcTemplate.update(
                     "INSERT INTO company_details (shop_name, address, gstin, print_type, thermal_print_type, thermal_txt_file, billing_type, printer_name, bank_details, barcode_printer, barcode_per_row, barcode_width_mm, barcode_height_mm, is_editable_price, is_tax, is_enable_commission, is_loyalty, loyalty_percent, branch_code, product_code_prefix) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -1219,7 +1235,10 @@ public class AdminService {
                 "IFNULL(is_editable_price, 1) AS is_editable_price, " +
                 "IFNULL(is_tax, 1) AS is_tax, IFNULL(is_enable_commission, 1) AS is_enable_commission, " +
                 "IFNULL(is_loyalty, 0) AS is_loyalty, IFNULL(loyalty_percent, 0) AS loyalty_percent, " +
-                "IFNULL(product_code_prefix, '') AS product_code_prefix FROM company_details";
+                "IFNULL(product_code_prefix, '') AS product_code_prefix, " +
+                "IFNULL(wa_phone_number_id, '') AS wa_phone_number_id, IFNULL(wa_access_token, '') AS wa_access_token, " +
+                "IFNULL(wa_template_name, '') AS wa_template_name, IFNULL(wa_template_lang, 'en') AS wa_template_lang, " +
+                "IFNULL(wa_enabled, 0) AS wa_enabled, IFNULL(wa_variable_count, 3) AS wa_variable_count FROM company_details";
     }
 
     private CompanyDetailsData mapCompany(ResultSet rs) throws SQLException {
@@ -1245,7 +1264,39 @@ public class AdminService {
         data.setIsLoyalty(flagOrDefault(rs.getInt("is_loyalty"), 0));
         data.setLoyaltyPercent(rs.getDouble("loyalty_percent"));
         data.setProductCodePrefix(nz(rs.getString("product_code_prefix")));
+        data.setWhatsappPhoneNumberId(nz(rs.getString("wa_phone_number_id")));
+        String token = nz(rs.getString("wa_access_token"));
+        data.setWhatsappAccessToken("");
+        data.setWhatsappTokenSet(!token.isBlank());
+        data.setWhatsappTemplateName(nz(rs.getString("wa_template_name")));
+        String lang = nz(rs.getString("wa_template_lang"));
+        data.setWhatsappTemplateLang(lang.isBlank() ? "en" : lang);
+        data.setWhatsappEnabled(normalizeFlag(rs.getInt("wa_enabled")));
+        data.setWhatsappVariableCount(clamp(rs.getInt("wa_variable_count"), 0, 4, 3));
         return data;
+    }
+
+    private void saveWhatsAppSettings(Long id, CompanyDetailsData request) {
+        String phoneId = nz(request.getWhatsappPhoneNumberId()).trim();
+        String template = nz(request.getWhatsappTemplateName()).trim().toLowerCase().replace(' ', '_');
+        String lang = nz(request.getWhatsappTemplateLang()).trim();
+        if (lang.isBlank()) {
+            lang = "en";
+        }
+        int enabled = normalizeFlag(request.getWhatsappEnabled());
+        int vars = clamp(request.getWhatsappVariableCount(), 0, 4, 3);
+        String token = request.getWhatsappAccessToken() == null ? "" : request.getWhatsappAccessToken().trim();
+        if (token.isEmpty()) {
+            jdbcTemplate.update(
+                    "UPDATE company_details SET wa_phone_number_id=?, wa_template_name=?, wa_template_lang=?, wa_enabled=?, wa_variable_count=? WHERE id=?",
+                    phoneId, template, lang, enabled, vars, id
+            );
+        } else {
+            jdbcTemplate.update(
+                    "UPDATE company_details SET wa_phone_number_id=?, wa_access_token=?, wa_template_name=?, wa_template_lang=?, wa_enabled=?, wa_variable_count=? WHERE id=?",
+                    phoneId, token, template, lang, enabled, vars, id
+            );
+        }
     }
 
     private boolean isAdmin() {

@@ -12,7 +12,13 @@ type Card = {
   time?: string;
 };
 
-type Company = { shopName?: string; address?: string; gstin?: string };
+type Company = {
+  shopName?: string;
+  address?: string;
+  gstin?: string;
+  whatsappEnabled?: number;
+  whatsappTokenSet?: boolean;
+};
 
 const money = (v?: number) =>
   Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -290,7 +296,19 @@ const drawBillPng = (bill: any, shop: string): string => {
   return cropPng(canvas, y, scale);
 };
 
-export async function openBillWhatsApp(card: Card) {
+type ShareOpts = { downloadPng?: boolean; allowChatFallback?: boolean };
+
+export async function sendBillWhatsAppIfConfigured(card: Card) {
+  companyCache = null;
+  const company = await loadCompany();
+  if (Number(company.whatsappEnabled) !== 1 || !company.whatsappTokenSet) return;
+  await openBillWhatsApp(card, { downloadPng: false, allowChatFallback: false });
+}
+
+export async function openBillWhatsApp(card: Card, opts: ShareOpts = {}) {
+  const downloadBillPng = opts.downloadPng !== false;
+  const allowChatFallback = opts.allowChatFallback !== false;
+  companyCache = null;
   const digits = (card.customerPhone || '').replace(/\D/g, '');
   const [company, printRes] = await Promise.all([
     loadCompany(),
@@ -318,7 +336,7 @@ export async function openBillWhatsApp(card: Card) {
   const phone = bill?.customerPhone || card.customerPhone || '';
   const phoneDigits = (phone || digits).replace(/\D/g, '');
 
-  if (bill) {
+  if (downloadBillPng && bill) {
     const png = drawBillPng(bill, shop);
     if (png) downloadPng(png, `Bill_${card.billDisplay}.png`);
   }
@@ -346,9 +364,32 @@ export async function openBillWhatsApp(card: Card) {
   ].filter(Boolean).join('\n\n');
 
   if (phoneDigits.length < 10) {
-    toast.success('Bill PNG downloaded. Add customer phone to share on WhatsApp.');
+    toast.warning('Add a 10-digit customer mobile number to send WhatsApp.');
     return;
   }
   const waPhone = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits;
-  window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, '_blank');
+  const apiReady = Number(company.whatsappEnabled) === 1 && Boolean(company.whatsappTokenSet);
+  if (apiReady) {
+    try {
+      const res: any = await billingApi.sendWhatsApp(card.billDisplay);
+      if (res?.success) {
+        toast.success(res?.data?.message || 'Bill sent on WhatsApp');
+        return;
+      }
+      throw new Error(res?.data?.error || 'WhatsApp send failed');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.data?.error || err?.message || 'WhatsApp send failed');
+      return;
+    }
+  }
+  if (!allowChatFallback) {
+    toast.warning('WhatsApp API is not configured. In Company Details (admin) save Phone number ID, token, template, and turn it on.');
+    return;
+  }
+  const opened = window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, '_blank');
+  if (!opened) {
+    toast.warning('WhatsApp chat was blocked by the browser. Allow popups, or configure WhatsApp API in Company Details.');
+    return;
+  }
+  toast.info('WhatsApp chat opened. For automatic send, save WhatsApp API settings in Company Details.');
 }

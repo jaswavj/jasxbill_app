@@ -9,7 +9,7 @@ import { handleThermalDispatch } from '../../api/billing/local-print-agent';
 import { OrderListApiService } from '../../api/orders/order-list-api-service';
 import { routerPathNames } from '../../routes/routerPathNames';
 import { RootState } from '../../state/store';
-import { openBillWhatsApp } from '../components/whatsAppBill';
+import { openBillWhatsApp, sendBillWhatsAppIfConfigured } from '../components/whatsAppBill';
 import { A4Invoice } from './A4Invoice';
 import './BillingPage.css';
 
@@ -880,6 +880,12 @@ const BillingPage: React.FC = () => {
         setSavedStamp(session);
         if (quotationId > 0) clearHoldTracking();
         toast.success(editBillId ? `Bill updated: ${res.data.billDisplay}` : `Bill saved: ${res.data.billDisplay}`);
+        void sendBillWhatsAppIfConfigured({
+          billDisplay: res.data.billDisplay,
+          customerName,
+          customerPhone,
+          payable,
+        });
       } else {
         toast.error(res?.data?.error || (editBillId ? 'Update failed' : 'Save failed'));
       }
