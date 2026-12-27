@@ -107,13 +107,17 @@ public class BarcodePrinterService {
         if (code.isBlank()) {
             throw new RuntimeException("Product code is required for barcode: " + (name.isBlank() ? "item" : name));
         }
-        String head = name.isBlank() ? code : (code.isBlank() ? name : clip(name, 18) + " - " + code);
+        String shop = clip(nz(company.getShopName()), 28);
+        String product = name.isBlank() ? code : (code.isBlank() ? name : clip(name, 18) + " - " + code);
         write(out, BOLD_ON);
-        write(out, clip(head, 32) + "\n");
+        if (!shop.isBlank()) {
+            write(out, shop + "\n");
+        }
         write(out, BOLD_OFF);
+        write(out, clip(product, 32) + "\n");
         writeBarcode(out, code);
         write(out, BOLD_ON);
-        write(out, "MRP Rs " + DF.format(item.getMrp() == null ? 0 : item.getMrp()) + "\n");
+        write(out, "Rate - " + DF.format(item.getMrp() == null ? 0 : item.getMrp()) + "\n");
         write(out, BOLD_OFF);
     }
 
@@ -187,6 +191,7 @@ public class BarcodePrinterService {
         data.setBarcodePerRow(company.getBarcodePerRow() == null || company.getBarcodePerRow() < 1 ? 1 : company.getBarcodePerRow());
         data.setBarcodeWidthMm(company.getBarcodeWidthMm() == null ? 50 : company.getBarcodeWidthMm());
         data.setBarcodeHeightMm(company.getBarcodeHeightMm() == null ? 30 : company.getBarcodeHeightMm());
+        data.setShopName(nz(company.getShopName()));
     }
 
     private String firstName(String barcodePrinter, String billPrinter) {

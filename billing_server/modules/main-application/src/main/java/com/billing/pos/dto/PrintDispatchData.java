@@ -12,4 +12,5 @@ public class PrintDispatchData {
     private Integer barcodePerRow;
     private Integer barcodeWidthMm;
     private Integer barcodeHeightMm;
+    private String shopName;
 }

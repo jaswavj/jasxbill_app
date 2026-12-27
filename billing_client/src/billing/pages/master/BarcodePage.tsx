@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { masterApi, masterData, masterError, masterPage } from '../../../api/master/master-api-service';
+import { RootState } from '../../../state/store';
 import ListPagination, { DEFAULT_PAGE_SIZE } from '../../components/ListPagination';
 import './Master.css';
 import '../users/Users.css';
@@ -9,6 +11,7 @@ type Item = { id: number; name: string; code: string; mrp: number; unit: string 
 type QueueItem = Item & { qty: number };
 
 const BarcodePage: React.FC = () => {
+  const loginShopName = useSelector((s: RootState) => s.loginData.shopName);
   const [rows, setRows] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -66,11 +69,12 @@ const BarcodePage: React.FC = () => {
 
   const openPreview = (
     labels: QueueItem[],
-    layout?: { barcodePerRow?: number; barcodeWidthMm?: number; barcodeHeightMm?: number }
+    layout?: { barcodePerRow?: number; barcodeWidthMm?: number; barcodeHeightMm?: number; shopName?: string }
   ) => {
     const perRow = Math.max(1, Math.min(12, Number(layout?.barcodePerRow) || 1));
     const w = Math.max(20, Number(layout?.barcodeWidthMm) || 50);
     const h = Math.max(15, Number(layout?.barcodeHeightMm) || 30);
+    const shopName = String(layout?.shopName || loginShopName || '').trim();
     const pageW = perRow * w;
     const winW = Math.min(920, Math.max(260, Math.round(pageW * 3.8)));
     const winH = Math.min(520, Math.max(180, Math.round(h * 3.8) + 80));
@@ -94,10 +98,11 @@ const BarcodePage: React.FC = () => {
     for (let i = 0; i < payload.length; i += perRow) {
       grouped.push(payload.slice(i, i + perRow));
     }
-    const svgH = Math.max(7, Math.round(h * 0.34));
+    const svgH = Math.max(6, Math.round(h * 0.28));
     const svgW = Math.max(16, w - 4);
-    const titleMm = h >= 28 ? 3.6 : 3.3;
-    const mrpMm = h >= 28 ? 3.6 : 3.3;
+    const shopMm = h >= 28 ? 3.3 : 2.9;
+    const titleMm = h >= 28 ? 2.8 : 2.5;
+    const mrpMm = h >= 28 ? 3.3 : 2.9;
     let idx = 0;
     const rowsHtml = grouped
       .map(
@@ -106,7 +111,8 @@ const BarcodePage: React.FC = () => {
             .map((item) => {
               const n = idx++;
               const head = [item.name, item.code].filter(Boolean).join(' - ');
-              return `<div class="label"><div class="head">${esc(head)}</div><svg id="p-${n}"></svg><div class="mrp">MRP Rs ${item.mrp}</div></div>`;
+              const shopHtml = shopName ? `<div class="shop">${esc(shopName)}</div>` : '';
+              return `<div class="label">${shopHtml}<div class="head">${esc(head)}</div><svg id="p-${n}"></svg><div class="mrp">Rate - ${item.mrp}</div></div>`;
             })
             .join('')}</div>`
       )
@@ -143,19 +149,29 @@ const BarcodePage: React.FC = () => {
           align-items: center;
           justify-content: center;
         }
-        .head {
-          font-size: ${titleMm}mm;
+        .shop {
+          font-size: ${shopMm}mm;
           font-weight: 800;
-          line-height: 1.15;
+          line-height: 1.1;
           max-width: ${w - 2}mm;
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
         }
+        .head {
+          font-size: ${titleMm}mm;
+          font-weight: 700;
+          line-height: 1.15;
+          max-width: ${w - 2}mm;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          margin-top: 0.2mm;
+        }
         .mrp {
           font-size: ${mrpMm}mm;
           font-weight: 800;
-          margin-top: 0.5mm;
+          margin-top: 0.4mm;
           line-height: 1.1;
         }
         svg { width: ${svgW}mm; height: ${svgH}mm; }
@@ -193,6 +209,7 @@ const BarcodePage: React.FC = () => {
         barcodePerRow?: number;
         barcodeWidthMm?: number;
         barcodeHeightMm?: number;
+        shopName?: string;
       }>(await masterApi.printBarcodes({ items }));
       if (res.type === 'printed') {
         toast.success(res.message);
