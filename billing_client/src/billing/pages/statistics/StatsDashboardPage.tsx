@@ -207,11 +207,11 @@ const StatsDashboardPage: React.FC = () => {
   const barMax = dayCount > 28 ? 7 : dayCount > 20 ? 9 : dayCount > 14 ? 12 : 16;
   const xTickInterval = dayCount > 24 ? 2 : dayCount > 16 ? 1 : 0;
 
-  const printBill = async (billNo: string) => {
+  const printBill = async (billId: number) => {
     try {
-      const res: any = await billingApi.dispatchPrint(billNo);
-      const result = await handleThermalDispatch(res, (no) => {
-        navigate(`/app/billing/print/${encodeURIComponent(no || billNo)}`);
+      const res: any = await billingApi.dispatchPrint(billId);
+      const result = await handleThermalDispatch(res, (id) => {
+        navigate(`/app/billing/print/${encodeURIComponent(id || String(billId))}`);
       });
       if (result === 'printed' || result === 'local') {
         toast.success('Receipt printed');
@@ -422,10 +422,10 @@ const StatsDashboardPage: React.FC = () => {
                         </div>
                       </div>
                       <div className="mb-actions mb-actions-3">
-                        <button className="mb-act" type="button" onClick={() => openBill(card.billDisplay)}>
+                        <button className="mb-act" type="button" onClick={() => openBill(card.billId)}>
                           <i className="fas fa-eye" /> View
                         </button>
-                        <button className="mb-act mb-act-print" type="button" onClick={() => printBill(card.billDisplay)}>
+                        <button className="mb-act mb-act-print" type="button" onClick={() => printBill(card.billId)}>
                           <i className="fas fa-print" /> Print
                         </button>
                         <button className="mb-act mb-act-wa" type="button" onClick={() => whatsApp(card)}>

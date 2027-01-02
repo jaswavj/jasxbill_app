@@ -29,7 +29,7 @@ public class WhatsAppSendController {
 
     @PostMapping("/send")
     public ResponseDO send(@RequestBody WhatsAppSendRequest request) {
-        return ok(whatsAppService.sendBill(request == null ? null : request.getBillNo()));
+        return ok(whatsAppService.sendBill(request == null ? null : request.getBillId()));
     }
 
     private ResponseDO ok(Object data) {

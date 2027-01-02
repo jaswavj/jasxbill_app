@@ -159,6 +159,7 @@ const BillingPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [holding, setHolding] = useState(false);
   const [savedNo, setSavedNo] = useState('');
+  const [savedId, setSavedId] = useState(0);
   const [savedStamp, setSavedStamp] = useState(-1);
   const billStampRef = useRef(0);
   const [billStamp, setBillStamp] = useState(0);
@@ -182,7 +183,7 @@ const BillingPage: React.FC = () => {
   const [holds, setHolds] = useState<any[]>([]);
   const [dupeOpen, setDupeOpen] = useState(false);
   const [recent, setRecent] = useState<any[]>([]);
-  const [dupeNo, setDupeNo] = useState('');
+  const [dupeId, setDupeId] = useState(0);
   const [history, setHistory] = useState<any[] | null>(null);
   const [historyName, setHistoryName] = useState('');
   const [a4Bill, setA4Bill] = useState<any>(null);
@@ -226,13 +227,13 @@ const BillingPage: React.FC = () => {
   }, [billingType]);
 
   useEffect(() => {
-    const billNo = (searchParams.get('edit') || '').trim();
-    if (!billNo) return;
+    const billId = Number(searchParams.get('edit') || 0);
+    if (!billId) return;
     let live = true;
     const loadSession = billSessionRef.current;
     (async () => {
       try {
-        const res: any = await api.editBill(billNo);
+        const res: any = await api.editBill(billId);
         if (!live || loadSession !== billSessionRef.current) return;
         if (!res?.success || !res.data) {
           toast.error(res?.data?.error || 'Bill not found');
@@ -879,10 +880,12 @@ const BillingPage: React.FC = () => {
       if (session !== billSessionRef.current || session !== billStampRef.current) return;
       if (res?.success) {
         setSavedNo(res.data.billDisplay);
+        setSavedId(Number(res.data.billId) || 0);
         setSavedStamp(session);
         if (quotationId > 0) clearHoldTracking();
         toast.success(editBillId ? `Bill updated: ${res.data.billDisplay}` : `Bill saved: ${res.data.billDisplay}`);
         void sendBillWhatsAppIfConfigured({
+          billId: Number(res.data.billId) || 0,
           billDisplay: res.data.billDisplay,
           customerName,
           customerPhone,
@@ -1049,6 +1052,7 @@ const BillingPage: React.FC = () => {
 
     autoPay.current = false;
     setSavedNo('');
+    setSavedId(0);
     setEditBillId(0);
     setEditBillNo('');
     setOrderId(0);
@@ -1102,13 +1106,15 @@ const BillingPage: React.FC = () => {
   };
 
   const shareWhatsApp = async () => {
+    const id = savedId || editBillId;
     const no = (savedNo || editBillNo || '').trim();
-    if (!no) {
+    if (!id) {
       toast.warning('Save the bill first');
       return;
     }
     try {
       await openBillWhatsApp({
+        billId: id,
         billDisplay: no,
         customerName,
         customerPhone,
@@ -1187,9 +1193,9 @@ const BillingPage: React.FC = () => {
     }
   };
 
-  const printA4SameTab = async (billNo: string) => {
+  const printA4SameTab = async (billId: string | number) => {
     try {
-      const res: any = await api.printBill(billNo);
+      const res: any = await api.printBill(billId);
       if (!res?.success || !res.data) {
         toast.error('Could not load A4 invoice');
         return;
@@ -1200,18 +1206,18 @@ const BillingPage: React.FC = () => {
     }
   };
 
-  const printBill = async (billNo = savedNo || editBillNo || dupeNo) => {
-    if (!billNo && quotationId) {
+  const printBill = async (billId = savedId || editBillId || dupeId) => {
+    if (!billId && quotationId) {
       await printHoldDoc(quotationId);
       return;
     }
-    if (!billNo) {
+    if (!billId) {
       toast.error('Save the bill first');
       return;
     }
     try {
-      const res: any = await api.dispatchPrint(billNo);
-      const result = await handleThermalDispatch(res, (no) => printA4SameTab(no || billNo));
+      const res: any = await api.dispatchPrint(billId);
+      const result = await handleThermalDispatch(res, (id) => printA4SameTab(id || billId));
       if (result === 'printed' || result === 'local') {
         toast.success('Receipt printed and cut');
       }
@@ -1232,6 +1238,7 @@ const BillingPage: React.FC = () => {
     billStampRef.current = session;
     setBillStamp(session);
     setSavedNo('');
+    setSavedId(0);
     setSavedStamp(-1);
     cartGenRef.current += 1;
     linesStampRef.current += 1;
@@ -1255,6 +1262,7 @@ const BillingPage: React.FC = () => {
     loadHoldBusyIdRef.current = 0;
     saleTouchGenRef.current = -1;
     setSavedNo('');
+    setSavedId(0);
     clearHoldTracking();
     setSaveOpen(false);
     setKeysOpen(false);
@@ -1265,7 +1273,7 @@ const BillingPage: React.FC = () => {
     setHistoryName('');
     setA4Bill(null);
     setOrderId(0);
-    setDupeNo('');
+    setDupeId(0);
     setMenuCategory(0);
     setMenuQuery('');
     setEditBillId(0);
@@ -1919,7 +1927,7 @@ const BillingPage: React.FC = () => {
                   </button>
                 )}
                 <button className="pos-btn pos-btn-outline" type="button" onClick={openExchange}>Exchange</button>
-                <button className="pos-btn pos-btn-outline" type="button" title="Alt+P" onClick={() => printBill(savedNo || editBillNo || dupeNo)}>Print</button>
+                <button className="pos-btn pos-btn-outline" type="button" title="Alt+P" onClick={() => printBill(savedId || editBillId || dupeId)}>Print</button>
                 {showSavedBill && !autoWhatsApp && (
                   <button className="pos-btn pos-btn-wa" type="button" onClick={() => void shareWhatsApp()}>
                     <i className="fab fa-whatsapp" /> WhatsApp
@@ -2053,12 +2061,12 @@ const BillingPage: React.FC = () => {
         <div className="pos-modal-back" onClick={() => setDupeOpen(false)}>
           <div className="pos-modal" onClick={(e) => e.stopPropagation()}>
             <h4>Duplicate Bill</h4>
-            <button className="pos-btn" type="button" onClick={() => printBill(dupeNo)}>Print selected</button>
+            <button className="pos-btn" type="button" onClick={() => printBill(dupeId)}>Print selected</button>
             <table className="pos-table">
               <thead><tr><th>Bill No</th><th>Name</th><th>Total</th><th>Paid</th><th>Date</th></tr></thead>
               <tbody>
                 {recent.map((b) => (
-                  <tr key={b.id} onClick={() => setDupeNo(b.billDisplay)} style={{ background: dupeNo === b.billDisplay ? '#e8f0fe' : undefined }}>
+                  <tr key={b.id} onClick={() => setDupeId(b.id)} style={{ background: dupeId === b.id ? '#e8f0fe' : undefined }}>
                     <td>{b.billDisplay}</td><td>{b.customerName}</td><td>{b.total}</td><td>{b.paid}</td><td>{b.date} {b.time}</td>
                   </tr>
                 ))}

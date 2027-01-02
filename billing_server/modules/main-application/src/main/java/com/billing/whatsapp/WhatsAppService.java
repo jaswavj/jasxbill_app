@@ -175,10 +175,9 @@ public class WhatsAppService {
         }
     }
 
-    public Map<String, Object> sendBill(String billNo) {
-        String no = billNo == null ? "" : billNo.trim();
-        if (no.isEmpty()) {
-            throw new RuntimeException("Missing bill number");
+    public Map<String, Object> sendBill(Long billId) {
+        if (billId == null || billId <= 0) {
+            throw new RuntimeException("Missing bill");
         }
         CompanyDetailsData company = adminService.company();
         if (company.getWhatsappEnabled() == null || company.getWhatsappEnabled() != 1) {
@@ -201,7 +200,7 @@ public class WhatsAppService {
         if (token.isEmpty()) {
             throw new RuntimeException("WhatsApp access token is not saved. Paste it in company details.");
         }
-        PrintBillData bill = billingReadService.printBill(no);
+        PrintBillData bill = billingReadService.printBill(billId);
         if (bill == null || bill.getBillDisplay() == null) {
             throw new RuntimeException("Bill not found");
         }
@@ -209,7 +208,7 @@ public class WhatsAppService {
         if (to == null) {
             throw new RuntimeException("Customer phone is missing. Add a 10-digit mobile number on the bill.");
         }
-        BillValues values = billValues(bill, no);
+        BillValues values = billValues(bill, bill.getBillDisplay());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("messaging_product", "whatsapp");
         payload.put("to", to);

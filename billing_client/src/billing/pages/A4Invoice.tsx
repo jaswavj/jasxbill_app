@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import logo from '../../assets/images/logo.png';
+import companyLogo from '../../assets/images/companylogo.png';
 import './PrintBill.css';
 
 const money = (n: number) => Number(n || 0).toFixed(2);
@@ -70,7 +70,7 @@ export const A4Invoice: React.FC<{ bill: any }> = ({ bill }) => {
       {title ? <div className="a4-title">{title}</div> : null}
       <div className="a4-box">
         <div className="a4-header">
-          <img src={logo} alt="" />
+          <img src={companyLogo} alt={bill.companyName || 'Company logo'} />
           <div className="a4-co">
             {bill.companyName && <div className="a4-co-name">{bill.companyName}</div>}
             {(bill.companyAddress || '').split(/\r?\n/).filter(Boolean).map((line: string) => (
@@ -94,7 +94,7 @@ export const A4Invoice: React.FC<{ bill: any }> = ({ bill }) => {
             <div className="a4-h a4-right">{isQuote ? 'Quotation Details' : 'Invoice Details'}</div>
             <div className="a4-body a4-right">
               <div>{noLabel}: {bill.billDisplay}</div>
-              <div>Date: {bill.date}</div>
+              <div>Date: {bill.date}{bill.time ? `  Time: ${bill.time}` : ''}</div>
               {isTax && <div>Place of Supply: Tamil Nadu</div>}
             </div>
           </div>

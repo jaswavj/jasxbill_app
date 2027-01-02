@@ -9,7 +9,7 @@ import ReportActions from './ReportActions';
 
 type Opt = { id: number; name: string };
 type Row = {
-  billNo: string; date: string; productName: string; qty: number; price: number;
+  billId: number; billNo: string; date: string; productName: string; qty: number; price: number;
   discount: number; total: number; commissionPerUnit: number; commissionAmount: number;
 };
 
@@ -93,7 +93,7 @@ const CommissionReportPage: React.FC = () => {
               <tbody>
                 {rows.length === 0 && <tr><td colSpan={10} className="mst-empty">No records.</td></tr>}
                 {rows.map((row, i) => (
-                  <tr key={`${row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billNo)}>
+                  <tr key={`${row.billId || row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billId)}>
                     <td>{page * DEFAULT_PAGE_SIZE + i + 1}</td>
                     <td>{row.billNo}</td>
                     <td>{row.date}</td>

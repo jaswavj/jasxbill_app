@@ -97,7 +97,7 @@ const AppRouter = () => {
               <Route element={<ModuleAccessGuard />}>
               <Route path="dashboard" element={<Dashboard />} />
               <Route path="billing" element={<BillingPage />} />
-              <Route path="billing/print/:billNo" element={<PrintBill />} />
+              <Route path="billing/print/:billId" element={<PrintBill />} />
               <Route path="order-list" element={<OrderListPage />} />
               <Route path="master/category" element={<Navigate to="/app/master/product" replace />} />
               <Route path="master/brands" element={<Navigate to="/app/master/product" replace />} />

@@ -87,11 +87,11 @@ const MonthlyBillsPage: React.FC = () => {
     load();
   }, []);
 
-  const printBill = async (billNo: string) => {
+  const printBill = async (billId: number) => {
     try {
-      const res: any = await billingApi.dispatchPrint(billNo);
-      const result = await handleThermalDispatch(res, (no) => {
-        navigate(`/app/billing/print/${encodeURIComponent(no || billNo)}`);
+      const res: any = await billingApi.dispatchPrint(billId);
+      const result = await handleThermalDispatch(res, (id) => {
+        navigate(`/app/billing/print/${encodeURIComponent(id || String(billId))}`);
       });
       if (result === 'printed' || result === 'local') {
         toast.success('Receipt printed');
@@ -146,21 +146,21 @@ const MonthlyBillsPage: React.FC = () => {
                 </div>
                 <div className="mb-amt">
                   {inr(Number(card.payable || 0) + Number(card.exchPoint || 0))}
-                  {Number(card.exchPoint) > 0 && <small>Exch. {inr(card.exchPoint)}</small>}
+                  {Number(card.exchPoint) > 0 && <small>Exch. {inr(Number(card.exchPoint || 0))}</small>}
                 </div>
               </div>
               <div className="mb-actions">
-                <button className="mb-act" type="button" onClick={() => openBill(card.billDisplay)}>
+                <button className="mb-act" type="button" onClick={() => openBill(card.billId)}>
                   <i className="fas fa-eye" /> View
                 </button>
                 <button
                   className="mb-act"
                   type="button"
-                  onClick={() => navigate(`${routerPathNames.billing}?edit=${encodeURIComponent(card.billDisplay)}`)}
+                  onClick={() => navigate(`${routerPathNames.billing}?edit=${card.billId}`)}
                 >
                   <i className="fas fa-edit" /> Edit
                 </button>
-                <button className="mb-act mb-act-print" type="button" onClick={() => printBill(card.billDisplay)}>
+                <button className="mb-act mb-act-print" type="button" onClick={() => printBill(card.billId)}>
                   <i className="fas fa-print" /> Print
                 </button>
                 <button className="mb-act mb-act-wa" type="button" onClick={() => whatsApp(card)}>

@@ -3,6 +3,7 @@ import { adminApi, adminData } from '../../api/admin/admin-api-service';
 import { billingApi } from '../../api/billing/billing-api-service';
 
 type Card = {
+  billId?: number;
   billDisplay: string;
   customerName?: string;
   customerPhone?: string;
@@ -314,7 +315,7 @@ export async function openBillWhatsApp(card: Card, opts: ShareOpts = {}) {
   const digits = (card.customerPhone || '').replace(/\D/g, '');
   const [company, printRes] = await Promise.all([
     loadCompany(),
-    billingApi.printBill(card.billDisplay).catch(() => null),
+    card.billId ? billingApi.printBill(card.billId).catch(() => null) : Promise.resolve(null),
   ]);
   const bill = printRes?.success ? printRes.data : null;
   const shop = String(bill?.companyName || company.shopName || '').trim() || 'Shop';
@@ -372,8 +373,12 @@ export async function openBillWhatsApp(card: Card, opts: ShareOpts = {}) {
   const waPhone = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits;
   const apiReady = Number(company.whatsappEnabled) === 1 && Boolean(company.whatsappTokenSet);
   if (apiReady) {
+    if (!card.billId) {
+      toast.error('Could not identify bill');
+      return;
+    }
     try {
-      const res: any = await billingApi.sendWhatsApp(card.billDisplay);
+      const res: any = await billingApi.sendWhatsApp(card.billId);
       if (res?.success) {
         if (res?.data?.skipped) {
           if (allowChatFallback) toast.info(res?.data?.message || 'WhatsApp template is inactive');

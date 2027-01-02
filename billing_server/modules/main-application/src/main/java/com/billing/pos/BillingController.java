@@ -108,9 +108,9 @@ public class BillingController {
         return ok(readService.monthBills(year, month, page, size));
     }
 
-    @GetMapping("/edit/{billNo}")
-    public ResponseDO editBill(@PathVariable String billNo) {
-        return ok(readService.editBill(billNo));
+    @GetMapping("/edit/{billId}")
+    public ResponseDO editBill(@PathVariable Long billId) {
+        return ok(readService.editBill(billId));
     }
 
     @PostMapping("/update/{billId}")
@@ -118,14 +118,14 @@ public class BillingController {
         return ok(writeService.updateBill(billId, request, currentUserId()));
     }
 
-    @GetMapping("/print/{billNo}")
-    public ResponseDO printBill(@PathVariable String billNo) {
-        return ok(readService.printBill(billNo));
+    @GetMapping("/print/{billId}")
+    public ResponseDO printBill(@PathVariable Long billId) {
+        return ok(readService.printBill(billId));
     }
 
-    @PostMapping("/print/{billNo}")
-    public ResponseDO dispatchPrint(@PathVariable String billNo) {
-        return ok(posPrinterService.dispatch(billNo));
+    @PostMapping("/print/{billId}")
+    public ResponseDO dispatchPrint(@PathVariable Long billId) {
+        return ok(posPrinterService.dispatch(billId));
     }
 
     private Long currentUserId() {

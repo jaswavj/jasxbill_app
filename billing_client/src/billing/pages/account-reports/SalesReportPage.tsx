@@ -16,7 +16,7 @@ import ReportActions from './ReportActions';
 type Named = { id: number; name: string };
 type Product = Named & { categoryId?: number; brandId?: number };
 type Bill = {
-  billNo: string; customer: string; total: number; payable: number; paid: number;
+  billId: number; billNo: string; customer: string; total: number; payable: number; paid: number;
   cash: number; bank: number; balance: number; pendingBalance: number;
   exchPoint?: number; date: string; time: string; biller: string;
 };
@@ -352,7 +352,7 @@ const SalesReportPage: React.FC = () => {
                 <tbody>
                   {bills.length === 0 && <tr><td colSpan={14} className="mst-empty">No sales found.</td></tr>}
                   {bills.map((row, i) => (
-                    <tr key={`${row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billNo)}>
+                    <tr key={`${row.billId || row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billId)}>
                       <td data-role="index">{billPage * DEFAULT_PAGE_SIZE + i + 1}</td>
                       <td data-role="title" data-label="Bill No">{row.billNo}</td>
                       <td data-label="Customer">{row.customer}</td>

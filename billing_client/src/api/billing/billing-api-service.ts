@@ -26,11 +26,11 @@ export class BillingApiService {
   recentBills = () => this.http.get('/v1/billing/recent');
   monthBills = (year: number, month: number, page = 0, size = 12) =>
     this.http.get(`/v1/billing/month-bills?year=${year}&month=${month}&page=${page}&size=${size}`);
-  editBill = (billNo: string) => this.http.get(`/v1/billing/edit/${encodeURIComponent(billNo)}`);
+  editBill = (billId: number | string) => this.http.get(`/v1/billing/edit/${encodeURIComponent(String(billId))}`);
   updateBill = (billId: number, payload: any) => this.http.post(`/v1/billing/update/${billId}`, payload);
-  printBill = (billNo: string) => this.http.get(`/v1/billing/print/${encodeURIComponent(billNo)}`);
-  dispatchPrint = (billNo: string) => this.http.post(`/v1/billing/print/${encodeURIComponent(billNo)}`, {});
-  sendWhatsApp = (billNo: string) => this.http.post('/v1/whatsapp/send', { billNo });
+  printBill = (billId: number | string) => this.http.get(`/v1/billing/print/${encodeURIComponent(String(billId))}`);
+  dispatchPrint = (billId: number | string) => this.http.post(`/v1/billing/print/${encodeURIComponent(String(billId))}`, {});
+  sendWhatsApp = (billId: number | string) => this.http.post('/v1/whatsapp/send', { billId });
 }
 
 export const billingApi = new BillingApiService();

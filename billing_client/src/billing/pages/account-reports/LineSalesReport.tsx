@@ -9,7 +9,7 @@ import ReportActions from './ReportActions';
 
 type Opt = { id: number; name: string };
 type Row = {
-  billNo: string; customer: string; qty: number; price: number; discount: number; total: number;
+  billId: number; billNo: string; customer: string; qty: number; price: number; discount: number; total: number;
   paid: number; balance: number; pendingBalance: number; productName: string; categoryName: string;
   brandName: string; date: string; time: string; biller: string;
 };
@@ -105,7 +105,7 @@ const LineSalesReport: React.FC<Props> = ({ title, icon, filterLabel, loadOption
               <tbody>
                 {rows.length === 0 && <tr><td colSpan={15} className="mst-empty">No records.</td></tr>}
                 {rows.map((row, i) => (
-                  <tr key={`${row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billNo)}>
+                  <tr key={`${row.billId || row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billId)}>
                     <td>{page * DEFAULT_PAGE_SIZE + i + 1}</td>
                     <td>{row.billNo}<div className="mst-note">{row.productName}</div></td>
                     <td>{row.customer}</td>

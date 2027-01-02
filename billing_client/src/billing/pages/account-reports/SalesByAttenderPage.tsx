@@ -10,7 +10,7 @@ import ReportActions from './ReportActions';
 
 type Opt = { id: number; name: string; isActive?: number };
 type Row = {
-  billNo: string; total: number; discount: number; payable: number; paid: number;
+  billId: number; billNo: string; total: number; discount: number; payable: number; paid: number;
   date: string; time: string; customer: string; pendingBalance: number; attender: string;
 };
 
@@ -92,7 +92,7 @@ const SalesByAttenderPage: React.FC = () => {
               <tbody>
                 {rows.length === 0 && <tr><td colSpan={11} className="mst-empty">No records.</td></tr>}
                 {rows.map((row, i) => (
-                  <tr key={`${row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billNo)}>
+                  <tr key={`${row.billId || row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billId)}>
                     <td>{page * DEFAULT_PAGE_SIZE + i + 1}</td>
                     <td>{row.billNo}</td>
                     <td>{row.customer}</td>

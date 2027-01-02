@@ -48,22 +48,22 @@ public class PosPrinterService {
     private final BillingReadService readService;
     private final AdminService adminService;
 
-    public PrintDispatchData dispatch(String billNo) {
+    public PrintDispatchData dispatch(Long billId) {
         CompanyDetailsData company = adminService.company();
         int printType = company.getPrintType() == null ? 1 : company.getPrintType();
         if (printType == 2) {
             PrintDispatchData data = new PrintDispatchData();
             data.setType("a4");
-            data.setBillNo(billNo);
+            data.setBillId(billId);
             data.setMessage("Opening A4 print preview");
             return data;
         }
-        return printReceipt(billNo);
+        return printReceipt(billId);
     }
 
-    public PrintDispatchData printReceipt(String billNo) {
+    public PrintDispatchData printReceipt(Long billId) {
         CompanyDetailsData company = adminService.company();
-        PrintBillData bill = readService.printBill(billNo);
+        PrintBillData bill = readService.printBill(billId);
         String printerName = firstName(bill.getPrinterName(), company.getPrinterName());
         int width = receiptWidth(printerName);
         byte[] receipt;
@@ -79,7 +79,8 @@ public class PosPrinterService {
             }
             PrintDispatchData data = new PrintDispatchData();
             data.setType("local");
-            data.setBillNo(billNo);
+            data.setBillId(bill.getBillId());
+            data.setBillNo(bill.getBillDisplay());
             data.setPrinterName(printerName);
             data.setPayload(Base64.getEncoder().encodeToString(receipt));
             data.setMessage("Send to print agent on this PC. Keep start-print-agent.bat open.");
@@ -97,7 +98,8 @@ public class PosPrinterService {
         }
         PrintDispatchData data = new PrintDispatchData();
         data.setType("printed");
-        data.setBillNo(billNo);
+        data.setBillId(bill.getBillId());
+        data.setBillNo(bill.getBillDisplay());
         data.setPrinterName(localName);
         data.setMessage("Printed to: " + localName);
         return data;

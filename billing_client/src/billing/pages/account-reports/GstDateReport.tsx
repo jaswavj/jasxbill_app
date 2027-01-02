@@ -69,8 +69,8 @@ const GstDateReport: React.FC<Props> = ({ title, icon, columns, fetchRows }) => 
                 {rows.map((row, i) => (
                   <tr
                     key={i}
-                    className={row.billNo ? 'mst-click-row' : undefined}
-                    onClick={() => row.billNo && openBill(row.billNo)}
+                    className={row.billId ? 'mst-click-row' : undefined}
+                    onClick={() => row.billId && openBill(row.billId)}
                   >
                     <td>{page * DEFAULT_PAGE_SIZE + i + 1}</td>
                     {columns.map((c) => (

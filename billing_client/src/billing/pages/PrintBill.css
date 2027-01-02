@@ -153,9 +153,10 @@
 }
 
 .a4-header img {
-  max-width: 160px;
-  max-height: 80px;
+  width: 88px;
+  height: 88px;
   object-fit: contain;
+  flex-shrink: 0;
 }
 
 .a4-co {

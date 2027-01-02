@@ -8,7 +8,7 @@ import ReportActions from './ReportActions';
 
 type BookRow = { category: string; inAmt: number; outAmt: number };
 type DetailRow = { category: string; cash: number; credit: number; bank: number; total: number };
-type SaleRow = { date: string; billNo: string; status: string; saleType: string; customer: string; payable: number };
+type SaleRow = { date: string; billId: number; billNo: string; status: string; saleType: string; customer: string; payable: number };
 type ObRow = { id: number; balanceDate: string; amount: number; notes: string; userName: string; payMode: number; cashPaid: number; bankPaid: number };
 type BookData = {
   cashOpening: number; bankOpening: number; cashBook: BookRow[]; bankBook: BookRow[];
@@ -283,9 +283,9 @@ const DayBookPage: React.FC = () => {
                   {data.sales.length === 0 && <tr><td colSpan={7} className="mst-empty">No sales.</td></tr>}
                   {data.sales.map((row, i) => (
                     <tr
-                      key={`${row.billNo}-${i}`}
+                      key={`${row.billId || row.billNo}-${i}`}
                       className={row.status === 'Cancelled' ? undefined : 'mst-click-row'}
-                      onClick={() => row.status !== 'Cancelled' && openBill(row.billNo)}
+                      onClick={() => row.status !== 'Cancelled' && openBill(row.billId)}
                     >
                       <td>{i + 1}</td>
                       <td>{row.date}</td>

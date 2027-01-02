@@ -361,11 +361,8 @@ public class BillingReadService {
         );
     }
 
-    public EditBillLoadData editBill(String billNo) {
-        String no = billNo == null ? "" : billNo.trim();
-        if (no.isEmpty()) {
-            throw new RuntimeException("Bill number is required");
-        }
+    public EditBillLoadData editBill(Long billId) {
+        long id = requireBillId(billId);
         List<EditBillLoadData> headers = jdbcTemplate.query(
                 "SELECT b.id, b.bill_display, b.cusName, b.cusPhn, b.customerId, b.is_tax_bill, b.extraDisc, " +
                         "b.paymentMode, b.paymentType, b.balance, b.payable, " +
@@ -376,7 +373,7 @@ public class BillingReadService {
                         "FROM prod_bill b " +
                         "LEFT JOIN prod_bill_payment pay ON pay.bill_id = b.id " +
                         "LEFT JOIN customers c ON c.id = b.customerId " +
-                        "WHERE b.bill_display = ? AND IFNULL(b.is_cancelled, 0) = 0 LIMIT 1",
+                        "WHERE b.id = ? AND IFNULL(b.is_cancelled, 0) = 0",
                 (rs, i) -> {
                     EditBillLoadData data = new EditBillLoadData();
                     data.setBillId(rs.getLong("id"));
@@ -400,7 +397,7 @@ public class BillingReadService {
                     data.setIsEligibleForCommission(rs.getInt("is_eligible"));
                     return data;
                 },
-                no
+                id
         );
         if (headers.isEmpty()) {
             throw new RuntimeException("Bill not found or has been cancelled");
@@ -483,8 +480,9 @@ public class BillingReadService {
         }, args);
     }
 
-    public PrintBillData printBill(String billNo) {
+    public PrintBillData printBill(Long billId) {
         ensureQuotationFlags();
+        long id = requireBillId(billId);
         List<PrintBillData> headers = jdbcTemplate.query(
                 "SELECT b.id, b.bill_display, b.cusName, b.cusPhn, b.DATE, b.TIME, b.total, b.prodDisc, b.extraDisc, " +
                         "IFNULL(b.exchPoint, 0) AS exchPoint, IFNULL(b.loyalty_used, 0) AS loyalty_used, IFNULL(b.loyalty_earned, 0) AS loyalty_earned, " +
@@ -495,7 +493,7 @@ public class BillingReadService {
                         "CASE WHEN IFNULL(u.fullName, '') = '' THEN u.user_name ELSE u.fullName END AS biller_name " +
                         "FROM prod_bill b LEFT JOIN customers c ON c.id = b.customerId " +
                         "LEFT JOIN users u ON u.id = b.uid " +
-                        "WHERE b.bill_display = ? AND b.is_cancelled = 0",
+                        "WHERE b.id = ? AND b.is_cancelled = 0",
                 (rs, i) -> {
                     PrintBillData data = new PrintBillData();
                     data.setBillId(rs.getLong("id"));
@@ -526,7 +524,7 @@ public class BillingReadService {
                     data.setIsTaxBill(rs.getInt("is_tax_bill"));
                     return data;
                 },
-                billNo
+                id
         );
         if (headers.isEmpty()) {
             throw new RuntimeException("Bill not found");
@@ -547,10 +545,9 @@ public class BillingReadService {
                         "CASE WHEN p.hsn IS NULL OR p.hsn = 0 THEN '' ELSE CAST(p.hsn AS CHAR) END AS hsn, " +
                         "IFNULL(u.name,'') AS unit_name " +
                         "FROM prod_bill_details d JOIN prod_product p ON p.id = d.prod_id " +
-                        "JOIN prod_bill b ON b.id = d.bill_id " +
                         "LEFT JOIN prod_category cat ON cat.id = p.category_id " +
                         "LEFT JOIN prod_units u ON u.id = p.unit_id " +
-                        "WHERE b.bill_display = ?",
+                        "WHERE d.bill_id = ?",
                 (rs, i) -> {
                     PrintBillData.PrintLineData line = new PrintBillData.PrintLineData();
                     line.setCode(rs.getString("code"));
@@ -566,7 +563,7 @@ public class BillingReadService {
                     line.setIsExchanged(rs.getInt("is_exchanged"));
                     return line;
                 },
-                billNo
+                bill.getBillId()
         ));
         if (bill.getItems() != null) {
             bill.setExchanged(bill.getItems().stream().anyMatch(l -> l.getIsExchanged() != null && l.getIsExchanged() == 1));
@@ -878,6 +875,13 @@ public class BillingReadService {
 
     private String nz(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private long requireBillId(Long billId) {
+        if (billId == null || billId <= 0) {
+            throw new RuntimeException("Bill is required");
+        }
+        return billId;
     }
 
     private String productLookupSql(String where) {

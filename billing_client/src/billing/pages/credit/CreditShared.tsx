@@ -501,9 +501,9 @@ export const CreditAccount: React.FC<{ kind: PartyKind; id: number }> = ({ kind,
                       const label =
                         type === 'COLLECTION' && !isCustomer ? 'PAYMENT'
                           : type.replace('_', ' ');
-                      const canOpen = (type === 'BILL' && row.docNo) || (type === 'PURCHASE' && row.refId > 0);
+                      const canOpen = (type === 'BILL' && row.refId > 0) || (type === 'PURCHASE' && row.refId > 0);
                       const openRow = () => {
-                        if (type === 'BILL' && row.docNo) openBill(row.docNo);
+                        if (type === 'BILL' && row.refId > 0) openBill(row.refId);
                         else if (type === 'PURCHASE' && row.refId > 0) {
                           setPurchaseOpen({
                             id: row.refId,

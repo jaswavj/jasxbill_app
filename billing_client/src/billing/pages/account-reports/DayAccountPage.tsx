@@ -18,7 +18,7 @@ type Data = {
 };
 
 type Detail = {
-  billNo: string; customer: string; qty: number; price: number; discount: number; total: number;
+  billId: number; billNo: string; customer: string; qty: number; price: number; discount: number; total: number;
   paid: number; date: string; time: string; productName: string;
 };
 
@@ -149,7 +149,7 @@ const DayAccountPage: React.FC = () => {
                   <tbody>
                     {details.length === 0 && <tr><td colSpan={9} className="mst-empty">No line items.</td></tr>}
                     {details.map((row, i) => (
-                      <tr key={`${row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billNo)}>
+                      <tr key={`${row.billId || row.billNo}-${i}`} className="mst-click-row" onClick={() => openBill(row.billId)}>
                         <td>{i + 1}</td>
                         <td>{row.billNo}</td>
                         <td>{row.customer}</td>

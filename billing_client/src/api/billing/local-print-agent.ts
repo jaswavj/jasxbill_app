@@ -3,6 +3,7 @@ const AGENT_MSG = 'Print agent is not running on this PC. Start start-print-agen
 
 export type PrintDispatch = {
   type?: string;
+  billId?: number | string;
   billNo?: string;
   message?: string;
   printerName?: string;
@@ -31,14 +32,14 @@ export async function sendToPrintAgent(printerName: string, payload: string): Pr
 
 export async function handleThermalDispatch(
   res: any,
-  onA4?: (billNo: string) => Promise<void> | void
+  onA4?: (billId: string) => Promise<void> | void
 ): Promise<'a4' | 'printed' | 'local'> {
   const data: PrintDispatch = res?.data || {};
   if (!res?.success) {
     throw new Error(data.error || 'Thermal print failed. Check printer name in Company Details.');
   }
   if (data.type === 'a4') {
-    await onA4?.(data.billNo || '');
+    await onA4?.(String(data.billId || data.billNo || ''));
     return 'a4';
   }
   // Local deploy: server already sent RAW to the named printer.

@@ -144,6 +144,7 @@ const PurchasePage: React.FC = () => {
   const [hits, setHits] = useState<ProductHit[]>([]);
   const [history, setHistory] = useState<Hist[] | null>(null);
   const [historyName, setHistoryName] = useState('');
+  const [historyLineKey, setHistoryLineKey] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState<Product | null>(null);
@@ -330,15 +331,37 @@ const PurchasePage: React.FC = () => {
   const closeHistory = () => {
     setHistory(null);
     setHistoryName('');
+    setHistoryLineKey(null);
   };
 
-  const showHistory = async (name: string) => {
+  const showHistory = async (line: Line) => {
     try {
-      setHistoryName(name);
-      setHistory(invData<Hist[]>(await inventoryApi.productHistory(name)) || []);
+      setHistoryName(line.name);
+      setHistoryLineKey(line.key);
+      setHistory(invData<Hist[]>(await inventoryApi.productHistory(line.name)) || []);
     } catch (err) {
       toast.error(invError(err, 'Could not load history'));
     }
+  };
+
+  const pickHistory = (h: Hist) => {
+    if (historyLineKey == null) {
+      closeHistory();
+      return;
+    }
+    setLines((prev) => prev.map((l) => (
+      l.key === historyLineKey
+        ? {
+            ...l,
+            cost: formAmountText(Number(h.cost) || 0),
+            mrp: formAmountText(Number(h.mrp) || 0),
+            disc: formAmountText(Number(h.disc) || 0) || '0',
+            tax: formAmountText(Number(h.tax) || 0) || '0',
+            free: formAmountText(Number(h.free) || 0) || '0',
+          }
+        : l
+    )));
+    closeHistory();
   };
 
   const canOpenSave = () => {
@@ -576,7 +599,7 @@ const PurchasePage: React.FC = () => {
                   <td><input className="mst-inp" type="number" step="0.01" value={line.tax} onChange={(e) => patch(line.key, 'tax', e.target.value)} /></td>
                   <td><input className="mst-inp" type="number" min="0" step="0.001" value={line.free} onChange={(e) => patch(line.key, 'free', e.target.value)} /></td>
                   <td>
-                    <button className="mst-icon-btn" type="button" title="History" onClick={() => showHistory(line.name)}>
+                    <button className="mst-icon-btn" type="button" title="History" onClick={() => showHistory(line)}>
                       <i className="fas fa-history" />
                     </button>
                   </td>
@@ -789,7 +812,7 @@ const PurchasePage: React.FC = () => {
                 <tbody>
                   {history.length === 0 && <tr><td colSpan={9} className="mst-empty">No purchase history</td></tr>}
                   {history.map((h, i) => (
-                    <tr key={i}>
+                    <tr key={i} className="mst-click-row" onClick={() => pickHistory(h)} title="Use this rate, MRP, disc and tax">
                       <td>{h.supplierName}</td>
                       <td>{h.dateTime}</td>
                       <td>{h.invoiceNo}</td>

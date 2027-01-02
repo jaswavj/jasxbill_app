@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { billingApi } from '../../../api/billing/billing-api-service';
+import { downloadBillPdf } from './downloadBillPdf';
 import '../BillingPage.css';
 import '../master/Master.css';
 
@@ -18,6 +19,9 @@ type Bill = {
   loyaltyEarned?: number;
   payable: number; paid: number; balance: number; currentBalance?: number; cashPaid?: number; bankPaid?: number;
   billerName?: string;
+  companyName?: string; companyAddress?: string; companyGstin?: string; companyBankDetails?: string;
+  amountInWords?: string; docTitle?: string; docNoLabel?: string; isTaxBill?: number;
+  oldBalance?: number; finalBalance?: number;
   exchanged?: boolean; returned?: boolean;
   items: Line[]; payments: Pay[];
 };
@@ -35,7 +39,7 @@ const billStatus = (bill: Bill) => {
   return '';
 };
 
-type Props = { billNo: string; onClose: () => void };
+type Props = { billId: number; onClose: () => void };
 
 const Meta: React.FC<{ label: string; value?: string | null; wide?: boolean }> = ({ label, value, wide }) => {
   const text = (value || '').trim();
@@ -55,12 +59,13 @@ const SumRow: React.FC<{ label: string; value?: number; tone?: 'pay' | 'due' | '
   </div>
 );
 
-const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
+const BillDetailModal: React.FC<Props> = ({ billId, onClose }) => {
   const [bill, setBill] = useState<Bill | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    billingApi.printBill(billNo).then((res: any) => {
+    billingApi.printBill(billId).then((res: any) => {
       if (!live) return;
       if (res?.success && res.data) setBill(res.data);
       else {
@@ -73,7 +78,19 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
       onClose();
     });
     return () => { live = false; };
-  }, [billNo]);
+  }, [billId]);
+
+  const savePdf = async () => {
+    if (!bill || pdfBusy) return;
+    setPdfBusy(true);
+    try {
+      await downloadBillPdf(bill);
+    } catch {
+      toast.error('Could not download PDF');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   const status = bill ? billStatus(bill) : '';
   const pending = Number(bill?.currentBalance ?? bill?.balance ?? 0);
@@ -89,7 +106,7 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
         <div className="bdm-head">
           <div>
             <div className="bdm-kicker">Bill details</div>
-            <h4 className="bdm-no">{bill?.billDisplay || billNo}</h4>
+            <h4 className="bdm-no">{bill?.billDisplay || ''}</h4>
             <div className="bdm-sub">
               {bill ? `${bill.date || ''} ${bill.time || ''}`.trim() : 'Loading…'}
             </div>
@@ -98,6 +115,11 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
             {status ? <span className="bdm-chip warn">{status}</span> : null}
             {bill && due ? <span className="bdm-chip due">Due ₹ {money(pending)}</span> : null}
             {bill && !due ? <span className="bdm-chip ok">Paid</span> : null}
+            {bill ? (
+              <button className="mst-btn mst-btn-primary" type="button" disabled={pdfBusy} onClick={savePdf}>
+                <i className="fas fa-file-pdf" /> {pdfBusy ? 'Preparing…' : 'Download PDF'}
+              </button>
+            ) : null}
             <button className="mst-btn mst-btn-outline" type="button" onClick={onClose}>Close</button>
           </div>
         </div>
@@ -211,13 +233,13 @@ const BillDetailModal: React.FC<Props> = ({ billNo, onClose }) => {
 };
 
 export const useBillDetail = () => {
-  const [billNo, setBillNo] = useState<string | null>(null);
+  const [billId, setBillId] = useState<number | null>(null);
   return {
-    openBill: (no?: string | null) => {
-      const value = (no || '').trim();
-      if (value) setBillNo(value);
+    openBill: (id?: number | string | null) => {
+      const value = Number(id);
+      if (Number.isFinite(value) && value > 0) setBillId(value);
     },
-    billModal: billNo ? <BillDetailModal billNo={billNo} onClose={() => setBillNo(null)} /> : null,
+    billModal: billId ? <BillDetailModal billId={billId} onClose={() => setBillId(null)} /> : null,
   };
 };
 

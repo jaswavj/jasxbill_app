@@ -13,6 +13,7 @@ type Entry = {
   dateTime: string;
   customer: string;
   phone: string;
+  billId?: number;
   billNo: string;
   oldPoint: number;
   earned: number;
@@ -291,9 +292,9 @@ const LoyaltyReportPage: React.FC = () => {
                 {entries.length === 0 && <tr><td colSpan={10} className="mst-empty">No loyalty entries in this period.</td></tr>}
                 {entries.map((row, i) => (
                   <tr
-                    key={`${row.billNo}-${row.dateTime}-${i}`}
-                    className={row.billNo ? 'mst-click-row' : undefined}
-                    onClick={() => { if (row.billNo) openBill(row.billNo); }}
+                    key={`${row.billId || row.billNo}-${row.dateTime}-${i}`}
+                    className={row.billId ? 'mst-click-row' : undefined}
+                    onClick={() => { if (row.billId) openBill(row.billId); }}
                   >
                     <td data-role="index">{i + 1}</td>
                     <td data-label="Date">{row.dateTime}</td>

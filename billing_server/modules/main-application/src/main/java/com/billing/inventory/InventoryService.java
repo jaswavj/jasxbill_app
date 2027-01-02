@@ -192,7 +192,8 @@ public class InventoryService {
     public List<PurchaseHistoryData> productHistory(String name) {
         return jdbcTemplate.query(
                 "SELECT s.name AS supplier_name, DATE_FORMAT(p.ent_date, '%d-%m-%Y') AS formatted_date, " +
-                        "DATE_FORMAT(p.ent_time, '%H:%i') AS formatted_time, p.invno, pd.quantity, pd.free, pd.rate, pd.mrp, pd.disc, pd.tax, " +
+                        "DATE_FORMAT(p.ent_time, '%H:%i') AS formatted_time, p.invno, pd.quantity, pd.free, pd.rate, pd.mrp, " +
+                        "IFNULL(NULLIF(pd.disc_per, 0), IFNULL(pd.disc, 0)) AS disc, pd.tax, " +
                         "COALESCE(u.name,'') AS unit_name " +
                         "FROM prod_purchase p " +
                         "JOIN prod_purchase_details pd ON p.id = pd.prid " +
@@ -322,9 +323,11 @@ public class InventoryService {
             double disc = nz(line.getDisc());
             double tax = nz(line.getTax());
             double convertionCalc = line.getConvertionCalc() == null || line.getConvertionCalc() <= 0 ? 1 : line.getConvertionCalc();
-            double totalamt = totQty * cost;
-            double taxamt = totalamt * (tax / 100);
-            double netamt = totalamt + taxamt;
+            double paidQty = Math.max(0, totQty - freeQty);
+            double totalamt = paidQty * cost;
+            double discAmt = totalamt * (disc / 100);
+            double taxamt = (totalamt - discAmt) * (tax / 100);
+            double netamt = totalamt - discAmt + taxamt;
             double sgstper = tax / 2;
             double unitcost = totQty > 0 ? cost / totQty : 0;
             double unitmrp = totQty > 0 ? mrp / totQty : 0;
@@ -332,7 +335,7 @@ public class InventoryService {
             jdbcTemplate.update(
                     "INSERT INTO prod_purchase_details(prid,prods_id,pack,qtypack,quantity,free,rate,mrp,totalamt,tax,tax_amt,disc_per,disc,netamt,isinvoicereceived,sgst_per,cgst_per,sgst_amt,cgst_amt,unitrate,unitmrp) " +
                             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    purchaseId, productId, 1, totQty, totQty, freeQty, cost, mrp, totalamt, tax, taxamt, disc, 0, netamt,
+                    purchaseId, productId, 1, totQty, totQty, freeQty, cost, mrp, totalamt, tax, taxamt, disc, discAmt, netamt,
                     1, sgstper, sgstper, taxamt / 2, taxamt / 2, unitcost, unitmrp
             );
 

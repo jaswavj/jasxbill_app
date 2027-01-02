@@ -4,5 +4,5 @@ import lombok.Data;
 
 @Data
 public class WhatsAppSendRequest {
-    private String billNo;
+    private Long billId;
 }

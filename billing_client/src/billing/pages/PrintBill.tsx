@@ -21,21 +21,21 @@ type Line = {
 };
 
 const PrintBill: React.FC = () => {
-  const { billNo } = useParams();
+  const { billId } = useParams();
   const [params] = useSearchParams();
   const [bill, setBill] = useState<any>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!billNo) return;
-    api.printBill(billNo).then((res: any) => {
+    if (!billId) return;
+    api.printBill(billId).then((res: any) => {
       if (res?.success) {
         setBill(res.data);
       } else {
         setError('Bill not found');
       }
     }).catch(() => setError('Failed to load bill'));
-  }, [billNo]);
+  }, [billId]);
 
   const format = params.get('format') === 'thermal' ? 1 : params.get('format') === 'a4' ? 2 : (bill?.printType || 2);
   const isA4 = format === 2;

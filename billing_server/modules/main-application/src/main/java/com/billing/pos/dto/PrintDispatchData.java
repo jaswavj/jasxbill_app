@@ -5,6 +5,7 @@ import lombok.Data;
 @Data
 public class PrintDispatchData {
     private String type;
+    private Long billId;
     private String billNo;
     private String message;
     private String printerName;

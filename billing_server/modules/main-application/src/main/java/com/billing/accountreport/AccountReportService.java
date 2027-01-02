@@ -247,7 +247,7 @@ public class AccountReportService {
     public List<Map<String, Object>> salesByAttender(String from, String to, Long attenderId) {
         String fromDate = required(from, "From date is required");
         String toDate = required(to, "To date is required");
-        String sql = "SELECT a.bill_display, a.total, a.prodDisc + a.extraDisc AS discount, a.payable, a.paid, "
+        String sql = "SELECT a.id, a.bill_display, a.total, a.prodDisc + a.extraDisc AS discount, a.payable, a.paid, "
                 + "a.date, a.time, a.cusName, a.currentBalance, IFNULL(att.name, 'No Attender') AS attender_name "
                 + "FROM prod_bill a LEFT JOIN attender att ON att.id = a.attender_id "
                 + "WHERE a.is_cancelled = 0 AND a.date BETWEEN ? AND ? ";
@@ -261,6 +261,7 @@ public class AccountReportService {
         sql += "ORDER BY a.date DESC, a.time DESC";
         return jdbcTemplate.query(sql, (rs, i) -> {
             Map<String, Object> row = new LinkedHashMap<>();
+            row.put("billId", rs.getLong("id"));
             row.put("billNo", nz(rs.getString("bill_display")));
             row.put("total", rs.getDouble("total"));
             row.put("discount", rs.getDouble("discount"));
@@ -383,7 +384,7 @@ public class AccountReportService {
                 fromDate, toDate
         );
         List<Map<String, Object>> sales = jdbcTemplate.query(
-                "SELECT a.date, a.bill_display, "
+                "SELECT a.id, a.date, a.bill_display, "
                         + "CASE WHEN a.is_cancelled = 1 THEN 'Cancelled' ELSE 'Active' END AS bill_status, "
                         + "CASE WHEN a.balance > 0 AND COALESCE(a.paid, 0) = 0 THEN 'Due' "
                         + "WHEN a.balance > 0 THEN CONCAT(CASE WHEN a.paymentMode = 1 THEN 'Cash' WHEN a.paymentMode = 2 THEN 'Bank' "
@@ -394,6 +395,7 @@ public class AccountReportService {
                         + "FROM prod_bill a WHERE a.date BETWEEN ? AND ? ORDER BY a.date, a.time, a.bill_display",
                 (rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("billId", rs.getLong("id"));
                     row.put("date", asStr(rs.getObject("date")));
                     row.put("billNo", nz(rs.getString("bill_display")));
                     row.put("status", nz(rs.getString("bill_status")));
@@ -500,7 +502,7 @@ public class AccountReportService {
             throw new RuntimeException("Please select a customer");
         }
         return jdbcTemplate.query(
-                "SELECT a.bill_display, DATE(a.date) AS bill_date, p.name AS product_name, "
+                "SELECT a.id, a.bill_display, DATE(a.date) AS bill_date, p.name AS product_name, "
                         + "d.qty, d.price, d.disc, d.total, IFNULL(d.commission, 0) AS commission_per_unit, "
                         + "IFNULL(d.commission, 0) * d.qty AS commission_amount "
                         + "FROM prod_bill a JOIN prod_bill_details d ON d.bill_id = a.id JOIN prod_product p ON p.id = d.prod_id "
@@ -508,6 +510,7 @@ public class AccountReportService {
                         + "ORDER BY a.date, a.id, d.id",
                 (rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("billId", rs.getLong("id"));
                     row.put("billNo", nz(rs.getString("bill_display")));
                     row.put("date", asStr(rs.getObject("bill_date")));
                     row.put("productName", nz(rs.getString("product_name")));
@@ -540,7 +543,7 @@ public class AccountReportService {
         String toDate = required(to, "To date is required");
         List<Object> args = new ArrayList<>();
         StringBuilder sql = new StringBuilder(
-                "SELECT l.date_time, c.name AS customer_name, c.phone_number, IFNULL(b.bill_display, '') AS bill_no, "
+                "SELECT l.date_time, c.name AS customer_name, c.phone_number, IFNULL(b.id, 0) AS bill_id, IFNULL(b.bill_display, '') AS bill_no, "
                         + "l.old_point, l.points, l.total_point, l.notes "
                         + "FROM customers_loyalty_point l "
                         + "JOIN customers c ON c.id = l.customer_id "
@@ -559,6 +562,7 @@ public class AccountReportService {
             row.put("dateTime", asStr(rs.getObject("date_time")));
             row.put("customer", nz(rs.getString("customer_name")));
             row.put("phone", nz(rs.getString("phone_number")));
+            row.put("billId", rs.getLong("bill_id"));
             row.put("billNo", nz(rs.getString("bill_no")));
             row.put("oldPoint", rs.getDouble("old_point"));
             double pts = rs.getDouble("points");
@@ -609,7 +613,7 @@ public class AccountReportService {
         String fromDate = required(from, "From date is required");
         String toDate = required(to, "To date is required");
         return jdbcTemplate.query(
-                "SELECT b.bill_display, b.date, b.cusName, "
+                "SELECT b.id, b.bill_display, b.date, b.cusName, "
                         + "CASE WHEN c.gstin IS NULL OR c.gstin = '' THEN 'NA' ELSE c.gstin END AS gstin, "
                         + "SUM(bd.total / (1 + bd.gst / 100)) AS taxable_amount, "
                         + "SUM((bd.total - bd.total / (1 + bd.gst / 100)) / 2) AS cgst, "
@@ -623,6 +627,7 @@ public class AccountReportService {
                         + "ORDER BY b.date DESC, b.bill_display",
                 (rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("billId", rs.getLong("id"));
                     row.put("billNo", nz(rs.getString("bill_display")));
                     row.put("date", asStr(rs.getObject("date")));
                     row.put("customer", nz(rs.getString("cusName")));
@@ -642,7 +647,7 @@ public class AccountReportService {
         String fromDate = required(from, "From date is required");
         String toDate = required(to, "To date is required");
         return jdbcTemplate.query(
-                "SELECT b.bill_display, b.date, b.cusName, p.name AS item_name, "
+                "SELECT b.id, b.bill_display, b.date, b.cusName, p.name AS item_name, "
                         + "CASE WHEN p.hsn IS NULL OR p.hsn = 0 THEN 'N/A' ELSE CAST(p.hsn AS CHAR) END AS hsn_code, "
                         + "bd.gst AS gst_rate, bd.qty, bd.price, bd.total AS gross_amount, "
                         + "bd.total / (1 + bd.gst / 100) AS taxable_amount, "
@@ -654,6 +659,7 @@ public class AccountReportService {
                         + "ORDER BY b.date DESC, b.bill_display, p.name",
                 (rs, i) -> {
                     Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("billId", rs.getLong("id"));
                     row.put("billNo", nz(rs.getString("bill_display")));
                     row.put("date", asStr(rs.getObject("date")));
                     row.put("customer", nz(rs.getString("cusName")));
